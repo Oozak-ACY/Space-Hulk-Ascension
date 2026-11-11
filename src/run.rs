@@ -9,6 +9,7 @@ use crate::{
     player::{AimIntent, DodgeIntent, DodgeRoll, MoveIntent, Player},
     schedule::GameSystemSet,
     world::{
+        encounter::InteractIntent,
         generator::generate_floor,
         room::{CurrentFloor, RoomEntered, spawn_room},
     },
@@ -26,6 +27,8 @@ pub struct StartRun {
 pub enum AppState {
     #[default]
     InGame,
+    /// Talking to an NPC: gameplay waits on the player's choice.
+    Dialogue,
     /// The Run ended in death; a "start Run" request begins the next one.
     GameOver,
 }
@@ -93,6 +96,7 @@ pub(crate) fn start_run(
         MoveIntent::default(),
         AimIntent::default(),
         DodgeIntent::default(),
+        InteractIntent::default(),
         DodgeRoll::default(),
         FireIntent::default(),
         Weapon::new(tuning.player.starting_weapon.clone()),

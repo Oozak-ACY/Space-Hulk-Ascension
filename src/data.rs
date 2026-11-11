@@ -1,13 +1,18 @@
 //! Bundled data files, compiled into the binary (ADR 0003, WASM first) and
 //! deserialized into resources.
 
-use crate::combat::{DamageType, Resistances};
+use crate::{
+    allegiance::{Faction, Side},
+    combat::{DamageType, Resistances},
+    psyche::PsycheState,
+};
 use bevy::{platform::collections::HashMap, prelude::*};
 use serde::Deserialize;
 
 const TUNING_RON: &str = include_str!("../assets/tuning.ron");
 const WEAPONS_RON: &str = include_str!("../assets/weapons.ron");
 const ENEMIES_RON: &str = include_str!("../assets/enemies.ron");
+const ENCOUNTERS_RON: &str = include_str!("../assets/encounters.ron");
 
 /// Global balance values from `assets/tuning.ron`.
 #[derive(Resource, Debug, Clone, Deserialize)]
@@ -17,6 +22,9 @@ pub struct Tuning {
     pub floor: FloorTuning,
     pub combat: CombatTuning,
     pub spawns: SpawnTuning,
+    pub psyche: PsycheTuning,
+    pub allegiance: AllegianceTuning,
+    pub encounters: EncounterTuning,
     pub juice: JuiceTuning,
     /// Longest frame the gameplay clock will advance by, in seconds.
     pub max_frame_delta: f32,
@@ -53,6 +61,70 @@ pub struct SpawnTuning {
     /// by each enemy's spawn weight.
     pub min_enemies: usize,
     pub max_enemies: usize,
+}
+
+/// Psyche's start, limits and the brackets that name its Psyche States.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PsycheTuning {
+    pub start: i32,
+    pub min: i32,
+    pub max: i32,
+    /// Scales every loss of Psyche; 1 is neutral.
+    pub loss_multiplier: f32,
+    /// Each Psyche State from the highest down, with the lowest value it
+    /// covers.
+    pub brackets: Vec<(PsycheState, i32)>,
+    /// The Psyche State below every bracket.
+    pub lowest: PsycheState,
+}
+
+impl PsycheTuning {
+    /// The Psyche State a Psyche `value` falls in.
+    pub fn state_of(&self, value: i32) -> PsycheState {
+        self.brackets
+            .iter()
+            .find(|(_, from)| value >= *from)
+            .map_or(self.lowest, |(state, _)| *state)
+    }
+}
+
+/// Which Side each Psyche State belongs to, and who each Side fights.
+#[derive(Debug, Clone, Deserialize)]
+pub struct AllegianceTuning {
+    /// The Side an unlocked Allegiance takes in each Psyche State.
+    pub follows: HashMap<PsycheState, Side>,
+    /// The enemy factions hostile to each Side; the director spawns only these.
+    pub hostile: HashMap<Side, Vec<Faction>>,
+}
+
+impl AllegianceTuning {
+    /// The Side an unlocked Allegiance takes in `state`.
+    ///
+    /// # Panics
+    ///
+    /// If `tuning.ron` maps no Side to it; the bundled data is checked by tests.
+    pub fn side_for(&self, state: PsycheState) -> Side {
+        *self
+            .follows
+            .get(&state)
+            .unwrap_or_else(|| panic!("tuning.ron maps no Side to {state:?}"))
+    }
+
+    /// Whether enemies of `faction` fight a player on `side`.
+    pub fn is_hostile(&self, faction: Faction, side: Side) -> bool {
+        self.hostile
+            .get(&side)
+            .is_some_and(|factions| factions.contains(&faction))
+    }
+}
+
+/// Encounter Rooms and talking to their NPCs.
+#[derive(Debug, Clone, Deserialize)]
+pub struct EncounterTuning {
+    /// Encounter id in `encounters.ron` every Encounter Room holds.
+    pub npc: String,
+    /// How close to an NPC the player must be to talk to it, px.
+    pub interact_range: f32,
 }
 
 /// Screen shake (px), freeze frames (s), hit flashes (s) and knockback.
@@ -196,6 +268,9 @@ pub struct EnemyData {
     /// Relative odds the director picks it for a Room; 0 never.
     #[serde(default)]
     pub spawn_weight: f32,
+    /// Who it fights for; the director spawns it only against Sides this
+    /// faction is hostile to.
+    pub faction: Faction,
     pub behaviour: EnemyBehaviour,
 }
 
@@ -257,5 +332,44 @@ impl Enemies {
     /// Every enemy type with its id, in no particular order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &EnemyData)> {
         self.0.iter().map(|(id, data)| (id.as_str(), data))
+    }
+}
+
+/// Every Encounter from `assets/encounters.ron`, by encounter id.
+#[derive(Resource, Debug, Clone, Deserialize)]
+#[serde(transparent)]
+pub struct Encounters(HashMap<String, EncounterData>);
+
+/// An NPC the player can talk to once, and the choices it offers.
+#[derive(Debug, Clone, Deserialize)]
+pub struct EncounterData {
+    /// Shown as the dialogue's title.
+    pub name: String,
+    /// What the dialogue says before the choices.
+    pub prompt: String,
+    pub choices: Vec<EncounterChoice>,
+}
+
+/// One answer an Encounter offers.
+#[derive(Debug, Clone, Deserialize)]
+pub struct EncounterChoice {
+    /// Shown as the option.
+    pub label: String,
+    /// Psyche shift on choosing it.
+    pub psyche: i32,
+    /// HP the player regains on choosing it.
+    #[serde(default)]
+    pub heal: f32,
+}
+
+impl Encounters {
+    /// Parses the bundled `encounters.ron`.
+    pub fn bundled() -> Result<Self, ron::error::SpannedError> {
+        ron::from_str(ENCOUNTERS_RON)
+    }
+
+    /// The Encounter under `id`, if `encounters.ron` defines it.
+    pub fn get(&self, id: &str) -> Option<&EncounterData> {
+        self.0.get(id)
     }
 }

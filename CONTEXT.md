@@ -36,7 +36,11 @@ _Avoid_: Using class names (Living Saint, Daemonhood) for states
 
 **Allegiance**:
 Which side the player belongs to — Imperium, Unaligned or Chaos — and therefore which factions are hostile. Follows Psyche State by default but can be locked by events (e.g. becoming a Heretic Astartes) until undone by Penance.
-_Avoid_: Loyal/Heretic as states, faction
+_Avoid_: Loyal/Heretic as states, faction (a Faction is an enemy's side, not the player's)
+
+**Faction**:
+Who an enemy fights for — Imperium, Chaos or Xenos. The director spawns only Factions hostile to the player's Allegiance.
+_Avoid_: Using it for the player's Allegiance
 
 **Blessing**:
 A passive mutation or boon granted by the Emperor (raising Psyche) or the Chaos Gods (lowering it).

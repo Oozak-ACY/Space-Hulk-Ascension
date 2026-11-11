@@ -2,8 +2,9 @@
 //! spawn weight, places them away from the player, and shows a spawn warning
 //! where each will appear before it becomes active.
 
-use super::room::{Room, RoomEntered};
+use super::room::{Room, RoomEntered, RoomScoped};
 use crate::{
+    allegiance::Allegiance,
     data::{Enemies, EnemyData, Tuning},
     enemies::{self, AiRng, SpawnRng},
     kinematics::Position,
@@ -43,14 +44,15 @@ pub(crate) fn plugin(app: &mut App) {
     );
 }
 
-/// On entering a sealed Room, rolls how many enemies it holds and which,
-/// by spawn weight, and warns where each will appear.
-///
-/// TODO(#9): pick only the enemy types hostile to the player's Allegiance.
+/// On entering a sealed Room, rolls how many enemies it holds and which —
+/// among the types hostile to the player's Allegiance, by spawn weight —
+/// and warns where each will appear.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn fill_sealed_rooms(
     mut entered: MessageReader<RoomEntered>,
     tuning: Res<Tuning>,
     catalog: Res<Enemies>,
+    allegiance: Res<Allegiance>,
     mut rng: ResMut<SpawnRng>,
     room: Single<&Room>,
     player: Single<&Position, With<Player>>,
@@ -62,10 +64,15 @@ pub(super) fn fill_sealed_rooms(
     // Sorted, so a seed replays whatever the catalog's map order.
     let mut pool: Vec<(&str, &EnemyData)> = catalog
         .iter()
-        .filter(|(_, data)| data.spawn_weight > 0.0)
+        .filter(|(_, data)| {
+            data.spawn_weight > 0.0
+                && tuning
+                    .allegiance
+                    .is_hostile(data.faction, allegiance.side())
+        })
         .collect();
     pool.sort_by_key(|(id, _)| *id);
-    // With nothing to spawn, the Room clears at once.
+    // With no enemy to send, the Room clears at once instead of soft-locking.
     let Some(&fallback) = pool.last() else {
         return;
     };
@@ -96,6 +103,7 @@ pub(super) fn fill_sealed_rooms(
                 left: spawns.warning,
             },
             Position(at),
+            RoomScoped,
             RunScoped,
         ));
     }

@@ -38,6 +38,11 @@ impl Health {
     pub fn is_dead(&self) -> bool {
         self.current <= 0.0
     }
+
+    /// Regains `amount` HP, never above the maximum.
+    pub fn heal(&mut self, amount: f32) {
+        self.current = (self.current + amount).min(self.max);
+    }
 }
 
 /// Seconds left during which damage is ignored, after being hurt. Only the

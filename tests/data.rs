@@ -129,3 +129,64 @@ fn the_starting_weapon_exists() {
     let weapons = Weapons::bundled().unwrap();
     assert!(weapons.get(&tuning.player.starting_weapon).is_some());
 }
+
+#[test]
+fn psyche_brackets_hold_the_spec_values() {
+    use space_hulk_ascension::psyche::PsycheState::*;
+    let psyche = Tuning::bundled().unwrap().psyche;
+    assert_eq!((psyche.start, psyche.min, psyche.max), (0, -100, 100));
+    assert_eq!(psyche.loss_multiplier, 1.0, "neutral in M1");
+    assert_eq!(
+        psyche.brackets,
+        vec![
+            (Sanctified, 85),
+            (Epiphany, 50),
+            (Zealous, 20),
+            (Lucid, -19),
+            (Fractured, -49),
+            (Abyssal, -84),
+        ]
+    );
+    assert_eq!(psyche.lowest, Possessed);
+}
+
+#[test]
+fn every_psyche_state_has_a_side_and_every_side_its_enemies() {
+    use space_hulk_ascension::{allegiance::Side, psyche::PsycheState};
+    let allegiance = Tuning::bundled().unwrap().allegiance;
+    for state in PsycheState::ALL {
+        assert!(
+            allegiance.follows.contains_key(&state),
+            "{state:?} has no Side"
+        );
+    }
+    for side in [Side::Imperium, Side::Unaligned, Side::Chaos] {
+        assert!(
+            allegiance.hostile.contains_key(&side),
+            "{side:?} has no enemies listed"
+        );
+    }
+}
+
+#[test]
+fn the_encounter_npc_offers_help_and_harvest() {
+    use space_hulk_ascension::data::Encounters;
+    let tuning = Tuning::bundled().unwrap();
+    let encounters = Encounters::bundled().expect("encounters.ron must parse");
+    let survivor = encounters
+        .get(&tuning.encounters.npc)
+        .expect("the Encounter Room's NPC is defined");
+    assert!(
+        survivor
+            .choices
+            .iter()
+            .any(|c| c.psyche > 0 && c.heal == 0.0)
+    );
+    assert!(
+        survivor
+            .choices
+            .iter()
+            .any(|c| c.psyche < 0 && c.heal > 0.0)
+    );
+    assert!(tuning.encounters.interact_range > 0.0);
+}

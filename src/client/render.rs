@@ -12,6 +12,7 @@ use crate::{
     schedule::GameSystemSet,
     world::{
         director::SpawnWarning,
+        encounter::Npc,
         room::{Door, Room, outward},
     },
 };
@@ -24,6 +25,9 @@ const WALL_FACE: Color = Color::srgb(0.302, 0.322, 0.357);
 const MORTAL: Color = Color::srgb(0.624, 0.827, 0.561);
 const RUSHER: Color = Color::srgb(0.753, 0.224, 0.169);
 const GUNNER: Color = Color::srgb(0.612, 0.341, 0.659);
+const SURVIVOR: Color = Color::srgb(0.839, 0.749, 0.522);
+/// A survivor already dealt with.
+const SURVIVOR_SPENT: Color = Color::srgb(0.420, 0.388, 0.322);
 const AIM_WARNING: Color = Color::srgba(1.0, 0.2, 0.2, 0.7);
 const FLASH: Color = Color::WHITE;
 const WEAPON: Color = Color::srgb(0.420, 0.447, 0.494);
@@ -39,6 +43,8 @@ const FLOOR_GRID_STEP: f32 = 16.0;
 const WALL_TOP_EDGE: f32 = 3.0;
 const MORTAL_SIZE: Vec2 = Vec2::new(10.0, 16.0);
 const ENEMY_SIZE: Vec2 = Vec2::new(12.0, 14.0);
+/// Lying wounded on the floor.
+const SURVIVOR_SIZE: Vec2 = Vec2::new(16.0, 6.0);
 /// Times per second the player blinks while invulnerable after a hit.
 const HURT_BLINK_RATE: f32 = 20.0;
 /// Height above the feet where weapons are held and bolts fly.
@@ -74,6 +80,7 @@ pub(super) fn plugin(app: &mut App) {
             colour_doors,
             draw_new_spawn_warnings,
             draw_new_players,
+            draw_npcs,
             draw_new_enemies,
             draw_new_projectiles,
             sync_positions,
@@ -248,6 +255,22 @@ fn blink_spawn_warnings(mut warnings: Query<(&SpawnWarning, &mut Transform, &mut
         } else {
             Visibility::Inherited
         };
+    }
+}
+
+/// NPCs dim once they have nothing more to offer.
+fn draw_npcs(npcs: Query<(Entity, &Npc), Changed<Npc>>, mut commands: Commands) {
+    for (entity, npc) in &npcs {
+        let color = if npc.is_spent() {
+            SURVIVOR_SPENT
+        } else {
+            SURVIVOR
+        };
+        commands.entity(entity).insert((
+            Sprite::from_color(color, SURVIVOR_SIZE),
+            Anchor::BOTTOM_CENTER,
+            Transform::default(),
+        ));
     }
 }
 

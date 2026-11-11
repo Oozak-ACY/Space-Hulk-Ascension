@@ -10,6 +10,7 @@ use crate::{
     run::RunScoped,
     schedule::GameSystemSet,
     world::room::Room,
+    world::room::RoomScoped,
 };
 use bevy::prelude::*;
 
@@ -114,6 +115,7 @@ pub(crate) fn spawn(
         Position(position),
         Velocity::default(),
         Knockback::default(),
+        RoomScoped,
         RunScoped,
     ));
     match data.behaviour {

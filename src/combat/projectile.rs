@@ -11,7 +11,7 @@ use crate::{
     player::{DodgeRoll, Player},
     run::RunScoped,
     schedule::GameSystemSet,
-    world::room::Room,
+    world::room::{Room, RoomScoped},
 };
 use bevy::prelude::*;
 
@@ -68,6 +68,7 @@ fn spawn_projectiles(
             },
             Position(shot.origin),
             Velocity(direction * shot.speed),
+            RoomScoped,
             RunScoped,
         ));
     }

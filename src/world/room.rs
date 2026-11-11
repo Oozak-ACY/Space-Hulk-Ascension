@@ -44,11 +44,18 @@ pub struct Door {
     pub side: Direction,
 }
 
-/// The Run's Floor, which of its Rooms are cleared, and where the player is.
+/// Belongs to the current Room: shots, enemies, NPCs. Left behind (despawned)
+/// when the player moves to another Room.
+#[derive(Component, Debug, Default)]
+pub struct RoomScoped;
+
+/// The Run's Floor, which of its Rooms are cleared, which Encounters are
+/// used up, and where the player is.
 #[derive(Resource, Debug, Clone, PartialEq)]
 pub struct CurrentFloor {
     floor: Floor,
     cleared: Vec<bool>,
+    encounters_spent: Vec<bool>,
     current: RoomId,
 }
 
@@ -61,6 +68,7 @@ impl CurrentFloor {
                 .iter()
                 .map(|room| !holds_fight(room.kind()))
                 .collect(),
+            encounters_spent: vec![false; floor.rooms().len()],
             current: floor.start(),
             floor,
         }
@@ -79,6 +87,15 @@ impl CurrentFloor {
     /// Won, or never held a fight.
     pub fn is_cleared(&self, id: RoomId) -> bool {
         self.cleared[id.0]
+    }
+
+    /// The Encounter in Room `id` was already used this Run.
+    pub fn is_encounter_spent(&self, id: RoomId) -> bool {
+        self.encounters_spent[id.0]
+    }
+
+    pub(crate) fn spend_encounter(&mut self, id: RoomId) {
+        self.encounters_spent[id.0] = true;
     }
 }
 
@@ -124,6 +141,7 @@ pub(crate) fn plugin(app: &mut App) {
             (
                 walk_through_doors,
                 super::director::fill_sealed_rooms,
+                super::encounter::place_npcs,
                 clear_rooms,
             )
                 .chain()
@@ -170,11 +188,10 @@ type Walker<'a> = (
     &'a MoveIntent,
     &'a DodgeRoll,
 );
-type LeftBehind = Or<(With<Projectile>, With<Enemy>, With<SpawnWarning>)>;
 
 /// Walking or Dodge Rolling against an open door, within its width, takes
-/// the player to the neighbouring Room, at the door they came through. Shots in flight stay
-/// behind.
+/// the player to the neighbouring Room, at the door they came through.
+/// Everything [`RoomScoped`] stays behind.
 #[allow(clippy::too_many_arguments)]
 fn walk_through_doors(
     tuning: Res<Tuning>,
@@ -182,7 +199,7 @@ fn walk_through_doors(
     room: Single<(Entity, &Room)>,
     doors: Query<&Door>,
     player: Single<Walker, With<Player>>,
-    left_behind: Query<Entity, LeftBehind>,
+    left_behind: Query<Entity, With<RoomScoped>>,
     mut entered: MessageWriter<RoomEntered>,
     mut commands: Commands,
 ) {

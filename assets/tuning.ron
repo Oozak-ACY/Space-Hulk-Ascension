@@ -40,6 +40,44 @@
         min_enemies: 4,             // per fight Room, rolled; types by spawn_weight in enemies.ron
         max_enemies: 6,
     ),
+    psyche: (
+        start: 0,
+        min: -100,
+        max: 100,
+        loss_multiplier: 1.0,       // scales every loss of Psyche; 1 is neutral
+        // Each Psyche State from the highest, with the lowest Psyche it covers.
+        brackets: [
+            (Sanctified, 85),
+            (Epiphany, 50),
+            (Zealous, 20),
+            (Lucid, -19),
+            (Fractured, -49),
+            (Abyssal, -84),
+        ],
+        lowest: Possessed,          // below every bracket
+    ),
+    allegiance: (
+        // The Side an unlocked Allegiance takes in each Psyche State.
+        follows: {
+            Sanctified: Imperium,
+            Epiphany: Imperium,
+            Zealous: Imperium,
+            Lucid: Unaligned,
+            Fractured: Unaligned,
+            Abyssal: Chaos,
+            Possessed: Chaos,
+        },
+        // Enemy factions the director sends against each Side.
+        hostile: {
+            Imperium: [Chaos, Xenos],
+            Unaligned: [Chaos, Xenos],
+            Chaos: [Imperium],
+        },
+    ),
+    encounters: (
+        npc: "survivor",            // id in encounters.ron held by every Encounter Room
+        interact_range: 24.0,       // px from an NPC within which E talks to it
+    ),
     juice: (
         shake_on_hit: 1.0,          // px
         shake_on_kill: 3.0,

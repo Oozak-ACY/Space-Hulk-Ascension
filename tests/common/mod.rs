@@ -16,7 +16,7 @@ use space_hulk_ascension::{
     run::StartRun,
     world::{
         director::SpawnWarning,
-        generator::Direction,
+        generator::{Direction, RoomKind, generate_floor},
         room::{CurrentFloor, Door, Room, outward},
     },
 };
@@ -307,4 +307,27 @@ impl<M: Message + Clone> MessageLog<M> {
         let messages = app.world().resource::<Messages<M>>();
         self.cursor.read(messages).cloned().collect()
     }
+}
+
+/// Seeds whose Start Room has a door to a Room of `kind`, with that door.
+pub fn seeds_next_to(kind: RoomKind) -> impl Iterator<Item = (u64, Direction)> {
+    let tuning = Tuning::bundled().unwrap();
+    (0..).flat_map(move |seed| {
+        let floor = generate_floor(seed, &tuning.floor);
+        let start = floor.room(floor.start()).clone();
+        Direction::ALL
+            .into_iter()
+            .filter(move |&side| {
+                start
+                    .neighbour(side)
+                    .is_some_and(|id| floor.room(id).kind() == kind)
+            })
+            .map(move |side| (seed, side))
+    })
+}
+
+/// Kills `enemy` outright, on the next frame.
+pub fn kill(app: &mut App, enemy: Entity) {
+    request_damage(app, enemy, 1_000.0, DamageType::Physical);
+    step(app, 1);
 }

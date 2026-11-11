@@ -7,6 +7,7 @@ mod common;
 use bevy::prelude::*;
 use common::*;
 use space_hulk_ascension::{
+    allegiance::{LockAllegiance, Side},
     combat::{DamageType, Hits, ShotRequest},
     data::{Enemies, Tuning},
     headless::FRAME,
@@ -21,23 +22,6 @@ fn frames(seconds: f32) -> usize {
     (seconds / FRAME.as_secs_f32()).round() as usize
 }
 
-/// Seeds whose Start Room has a door to a Room of `kind`, with that door.
-fn seeds_next_to(kind: RoomKind) -> impl Iterator<Item = (u64, Direction)> {
-    let tuning = Tuning::bundled().unwrap();
-    (0..).flat_map(move |seed| {
-        let floor = generate_floor(seed, &tuning.floor);
-        let start = floor.room(floor.start()).clone();
-        Direction::ALL
-            .into_iter()
-            .filter(move |&side| {
-                start
-                    .neighbour(side)
-                    .is_some_and(|id| floor.room(id).kind() == kind)
-            })
-            .map(move |side| (seed, side))
-    })
-}
-
 /// A Run whose Start Room has a door to a Combat Room, and that door.
 fn run_next_to_combat() -> (App, Direction) {
     let (seed, side) = seeds_next_to(RoomKind::Combat).next().unwrap();
@@ -50,11 +34,6 @@ fn enter_fight(app: &mut App, side: Direction) {
     let warning = tuning(app).spawns.warning;
     step(app, frames(warning) + 2);
     assert!(!enemies(app).is_empty(), "no cultists appeared");
-}
-
-fn kill(app: &mut App, enemy: Entity) {
-    request_damage(app, enemy, 1_000.0, DamageType::Physical);
-    step(app, 1);
 }
 
 fn enemy_bullets(app: &mut App) -> usize {
@@ -407,4 +386,46 @@ fn a_dodge_roll_into_an_open_door_goes_through() {
         start,
         "the roll stopped at the door"
     );
+}
+
+#[test]
+fn a_room_with_no_enemy_hostile_to_the_player_clears_at_once() {
+    let (mut app, side) = run_next_to_combat();
+    // Fallen to Chaos: cultists are no longer enemies.
+    app.world_mut().write_message(LockAllegiance {
+        side: Side::Chaos,
+        by: "test".into(),
+    });
+    step(&mut app, 1);
+    let mut cleared = MessageLog::<RoomCleared>::open(&app);
+
+    walk_through_door(&mut app, side);
+    let room = current_floor(&app).current();
+    assert!(
+        !current_room(&mut app).is_sealed(),
+        "soft-locked in a sealed Room"
+    );
+    assert!(spawn_warnings(&mut app).is_empty());
+    assert_eq!(
+        cleared.read(&app),
+        vec![RoomCleared {
+            room,
+            kind: RoomKind::Combat,
+        }]
+    );
+}
+
+#[test]
+fn the_director_spawns_only_enemies_hostile_to_the_allegiance() {
+    let t = Tuning::bundled().unwrap();
+    let catalog = Enemies::bundled().unwrap();
+    let hostile = &t.allegiance.hostile[&Side::Unaligned];
+    for (seed, side) in seeds_next_to(RoomKind::Combat).take(10) {
+        let mut app = app_in_run(seed);
+        walk_through_door(&mut app, side);
+        for warning in spawn_warnings(&mut app) {
+            let faction = catalog.get(&warning.id).unwrap().faction;
+            assert!(hostile.contains(&faction), "{} is not hostile", warning.id);
+        }
+    }
 }

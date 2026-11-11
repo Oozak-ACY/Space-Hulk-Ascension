@@ -1,0 +1,12 @@
+// Encounter NPCs, keyed by encounter id (ADR 0003). Each choice shifts
+// Psyche and may heal the player; an Encounter is used once.
+{
+    "survivor": (
+        name: "Wounded Survivor",
+        prompt: "A hab-worker lies bleeding behind a fallen bulkhead.",
+        choices: [
+            (label: "Bind their wounds", psyche: 20),
+            (label: "Harvest them", psyche: -25, heal: 30.0),
+        ],
+    ),
+}
