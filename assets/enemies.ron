@@ -7,6 +7,7 @@
         speed: 70.0,                // px/s
         steering: 6.0,              // 1/s approach toward its wanted velocity
         radius: 6.0,                // px
+        spawn_weight: 3.0,          // relative odds the director picks it for a Room
         behaviour: Rusher((
             damage: 10.0,
             damage_type: Physical,
@@ -20,6 +21,7 @@
         speed: 50.0,                // px/s
         steering: 6.0,              // 1/s approach toward its wanted velocity
         radius: 6.0,                // px
+        spawn_weight: 2.0,          // relative odds the director picks it for a Room
         behaviour: Gunner((
             range: 120.0,           // px it keeps from the player
             range_tolerance: 20.0,  // px either side of the range where it strafes

@@ -14,20 +14,17 @@ use space_hulk_ascension::{
     kinematics::{Position, Velocity},
     player::{AimIntent, DodgeIntent, DodgeRoll, MoveIntent, Player},
     run::StartRun,
-    world::room::Room,
+    world::{
+        director::SpawnWarning,
+        generator::Direction,
+        room::{CurrentFloor, Door, Room, outward},
+    },
 };
 use std::collections::HashSet;
 
-/// A headless app with a Run started from `seed`, its opening wave
-/// removed so the Room is quiet.
+/// A headless app with a Run started from `seed`, the player in the
+/// quiet Start Room.
 pub fn app_in_run(seed: u64) -> App {
-    let mut app = app_in_run_with_wave(seed);
-    despawn_enemies(&mut app);
-    app
-}
-
-/// A headless app with a Run started from `seed`, opening wave and all.
-pub fn app_in_run_with_wave(seed: u64) -> App {
     let mut app = headless::app();
     start_run(&mut app, Some(seed));
     app
@@ -111,11 +108,64 @@ pub fn weapon_data(app: &App, id: &str) -> WeaponData {
 }
 
 pub fn room_interior(app: &mut App) -> Rect {
+    current_room(app).interior
+}
+
+/// The Room the player is in.
+pub fn current_room(app: &mut App) -> Room {
     app.world_mut()
         .query::<&Room>()
         .single(app.world())
         .expect("exactly one room")
-        .interior
+        .clone()
+}
+
+pub fn current_floor(app: &App) -> CurrentFloor {
+    app.world().resource::<CurrentFloor>().clone()
+}
+
+/// The sides of the current Room that have a door.
+pub fn doors(app: &mut App) -> HashSet<Direction> {
+    app.world_mut()
+        .query::<&Door>()
+        .iter(app.world())
+        .map(|door| door.side)
+        .collect()
+}
+
+/// Walks from the Room's centre straight into the door on `side` until the
+/// player is in another Room, then lets go of the controls.
+pub fn walk_through_door(app: &mut App, side: Direction) {
+    let from = current_floor(app).current();
+    let centre = room_interior(app).center();
+    set_player_position(app, centre);
+    set_move_intent(app, outward(side));
+    for _ in 0..600 {
+        app.update();
+        if current_floor(app).current() != from {
+            set_move_intent(app, Vec2::ZERO);
+            return;
+        }
+    }
+    panic!("walked into the {side:?} door but never left the Room");
+}
+
+#[derive(Debug, Clone)]
+pub struct SpawnWarningState {
+    pub id: String,
+    pub position: Vec2,
+}
+
+/// Where cultists are about to appear.
+pub fn spawn_warnings(app: &mut App) -> Vec<SpawnWarningState> {
+    app.world_mut()
+        .query::<(&SpawnWarning, &Position)>()
+        .iter(app.world())
+        .map(|(warning, position)| SpawnWarningState {
+            id: warning.id().to_owned(),
+            position: position.0,
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone)]

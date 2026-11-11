@@ -85,13 +85,24 @@ fn bundled_enemies_parse_and_hold_spec_values() {
 }
 
 #[test]
-fn the_opening_wave_enemies_exist() {
+fn room_fights_are_tuned() {
     let tuning = Tuning::bundled().unwrap();
     let enemies = Enemies::bundled().unwrap();
-    assert!(!tuning.spawns.wave.is_empty());
-    for id in &tuning.spawns.wave {
-        assert!(enemies.get(id).is_some(), "{id} is not in enemies.ron");
+    let spawns = &tuning.spawns;
+    assert_eq!(spawns.warning, 0.6);
+    assert!(0 < spawns.min_enemies && spawns.min_enemies <= spawns.max_enemies);
+    for id in ["cultist_rusher", "cultist_gunner"] {
+        assert!(
+            enemies.get(id).unwrap().spawn_weight > 0.0,
+            "{id} never spawns"
+        );
     }
+    let room = &tuning.room;
+    assert!(
+        room.door_width > 2.0 * tuning.player.radius,
+        "the player fits no door"
+    );
+    assert!(room.arrival_inset >= 0.0);
 }
 
 #[test]

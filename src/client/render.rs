@@ -10,7 +10,10 @@ use crate::{
     kinematics::{Position, Velocity},
     player::{AimIntent, Player},
     schedule::GameSystemSet,
-    world::room::Room,
+    world::{
+        director::SpawnWarning,
+        room::{Door, Room, outward},
+    },
 };
 use bevy::{prelude::*, sprite::Anchor};
 
@@ -27,6 +30,9 @@ const WEAPON: Color = Color::srgb(0.420, 0.447, 0.494);
 const LAS_BOLT: Color = Color::srgb(1.0, 0.478, 0.361);
 const ENEMY_BULLET: Color = Color::srgb(1.0, 0.851, 0.302);
 const SHADOW: Color = Color::srgba(0.0, 0.0, 0.0, 0.35);
+const DOOR_OPEN: Color = Color::srgb(0.180, 0.310, 0.231);
+const DOOR_SEALED: Color = Color::srgb(0.651, 0.180, 0.141);
+const SPAWN_WARNING: Color = Color::srgba(1.0, 0.2, 0.2, 0.6);
 
 const FLOOR_GRID_STEP: f32 = 16.0;
 /// Side and bottom walls show only this much of their top edge.
@@ -43,12 +49,18 @@ const ENEMY_BULLET_SIZE: Vec2 = Vec2::new(3.0, 3.0);
 /// The aim warning: a thin line from the gunner's chest along its locked aim.
 const AIM_WARNING_SIZE: Vec2 = Vec2::new(48.0, 1.0);
 const SHADOW_SIZE: Vec2 = Vec2::new(4.0, 1.0);
+const SPAWN_WARNING_SIZE: Vec2 = Vec2::new(12.0, 4.0);
+/// Times per second a spawn warning blinks.
+const SPAWN_WARNING_BLINK_RATE: f32 = 10.0;
 /// In front of or behind its holder.
 const WEAPON_DEPTH: f32 = 0.0001;
 
 const Z_FLOOR: f32 = 0.0;
 const Z_FLOOR_GRID: f32 = 0.1;
 const Z_WALLS: f32 = 1.0;
+const Z_DOORS: f32 = 1.5;
+/// On the floor, under every actor.
+const Z_SPAWN_WARNINGS: f32 = 2.0;
 /// Actors are drawn between these depths, lower on screen in front.
 const Z_ACTORS: f32 = 10.0;
 const Y_SORT_SCALE: f32 = 0.001;
@@ -58,10 +70,14 @@ pub(super) fn plugin(app: &mut App) {
         Update,
         (
             draw_new_rooms,
+            draw_new_doors,
+            colour_doors,
+            draw_new_spawn_warnings,
             draw_new_players,
             draw_new_enemies,
             draw_new_projectiles,
             sync_positions,
+            blink_spawn_warnings,
             point_weapons,
             show_aim_warnings,
             flash_when_hit,
@@ -152,6 +168,86 @@ fn draw_new_rooms(
                     room.spawn(part);
                 }
             });
+    }
+}
+
+/// A door is a slab across its wall, at the wall's middle: the top wall's
+/// full face, the other walls' top edge.
+fn draw_new_doors(
+    doors: Query<(Entity, &Door, &ChildOf), Added<Door>>,
+    rooms: Query<&Room>,
+    tuning: Res<Tuning>,
+    mut commands: Commands,
+) {
+    for (entity, door, holder) in &doors {
+        let Ok(room) = rooms.get(holder.parent()) else {
+            continue;
+        };
+        let out = outward(door.side);
+        let thickness = if out == Vec2::Y {
+            tuning.room.wall_thickness
+        } else {
+            WALL_TOP_EDGE
+        };
+        let half = room.interior.half_size();
+        let centre =
+            room.interior.center() + out * ((half * out).abs().max_element() + thickness / 2.0);
+        let size = if out.x == 0.0 {
+            Vec2::new(tuning.room.door_width, thickness)
+        } else {
+            Vec2::new(thickness, tuning.room.door_width)
+        };
+        commands.entity(entity).insert((
+            Sprite::from_color(door_colour(room), size),
+            Transform::from_translation(centre.extend(Z_DOORS)),
+            Visibility::default(),
+        ));
+    }
+}
+
+fn door_colour(room: &Room) -> Color {
+    if room.is_sealed() {
+        DOOR_SEALED
+    } else {
+        DOOR_OPEN
+    }
+}
+
+/// Doors turn red while their Room is sealed.
+fn colour_doors(
+    rooms: Query<(&Room, &Children), Changed<Room>>,
+    mut doors: Query<&mut Sprite, With<Door>>,
+) {
+    for (room, children) in &rooms {
+        for &child in children {
+            if let Ok(mut sprite) = doors.get_mut(child) {
+                sprite.color = door_colour(room);
+            }
+        }
+    }
+}
+
+/// A marker on the floor where an enemy is about to appear.
+fn draw_new_spawn_warnings(warnings: Query<Entity, Added<SpawnWarning>>, mut commands: Commands) {
+    for entity in &warnings {
+        commands.entity(entity).insert((
+            Sprite::from_color(SPAWN_WARNING, SPAWN_WARNING_SIZE),
+            Transform::default(),
+            Visibility::default(),
+        ));
+    }
+}
+
+fn blink_spawn_warnings(mut warnings: Query<(&SpawnWarning, &mut Transform, &mut Visibility)>) {
+    for (warning, mut transform, mut visibility) in &mut warnings {
+        // Under the actors, whatever Y-sorting did.
+        transform.translation.z = Z_SPAWN_WARNINGS;
+        let hidden = ((warning.left() * SPAWN_WARNING_BLINK_RATE) as u32).is_multiple_of(2);
+        *visibility = if hidden {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
     }
 }
 

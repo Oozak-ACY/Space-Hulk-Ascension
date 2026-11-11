@@ -1,4 +1,4 @@
-//! Cultist rushers: they appear away from the player, charge, and hurt on contact.
+//! Cultist rushers: they charge the player and hurt on contact.
 
 mod common;
 
@@ -11,33 +11,6 @@ use space_hulk_ascension::{
 
 fn frames(seconds: f32) -> usize {
     (seconds / FRAME.as_secs_f32()).round() as usize
-}
-
-#[test]
-fn a_run_opens_with_its_wave_away_from_the_player() {
-    let catalog = Enemies::bundled().unwrap();
-    for seed in 0..20 {
-        let mut app = app_in_run_with_wave(seed);
-        let spawns = tuning(&app).spawns;
-        let player = player_position(&mut app);
-        let interior = room_interior(&mut app);
-        let wave = enemies(&mut app);
-        let mut ids: Vec<String> = wave.iter().map(|enemy| enemy.id.clone()).collect();
-        ids.sort();
-        let mut wanted = spawns.wave.clone();
-        wanted.sort();
-        assert_eq!(ids, wanted);
-        assert!(ids.iter().any(|id| id == RUSHER));
-        for enemy in wave {
-            assert_eq!(enemy.hp, catalog.get(&enemy.id).unwrap().max_hp);
-            assert!(interior.contains(enemy.position));
-            assert!(
-                enemy.position.distance(player) >= spawns.min_distance,
-                "seed {seed}: spawned {} px away",
-                enemy.position.distance(player)
-            );
-        }
-    }
 }
 
 #[test]

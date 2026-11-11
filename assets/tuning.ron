@@ -20,6 +20,8 @@
         interior_width: 464.0,      // px
         interior_height: 224.0,     // px
         wall_thickness: 8.0,        // px
+        door_width: 32.0,           // px of wall a door opens
+        arrival_inset: 12.0,        // px inside the wall a player arrives through a door
     ),
     floor: (
         min_rooms: 8,
@@ -34,8 +36,9 @@
     ),
     spawns: (
         min_distance: 100.0,        // px from the player
-        // The Run's opening wave (ids in enemies.ron), until Rooms have their own fights.
-        wave: ["cultist_rusher", "cultist_rusher", "cultist_rusher", "cultist_gunner", "cultist_gunner"],
+        warning: 0.6,               // s an enemy's spawn warning shows before it acts
+        min_enemies: 4,             // per fight Room, rolled; types by spawn_weight in enemies.ron
+        max_enemies: 6,
     ),
     juice: (
         shake_on_hit: 1.0,          // px

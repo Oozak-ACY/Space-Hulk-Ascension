@@ -41,6 +41,7 @@ impl Plugin for GameplayPlugin {
                 combat::plugin,
                 enemies::plugin,
                 juice::plugin,
+                world::plugin,
             ));
     }
 }

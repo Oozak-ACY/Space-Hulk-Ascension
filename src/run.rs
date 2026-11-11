@@ -8,7 +8,10 @@ use crate::{
     kinematics::{Position, Velocity},
     player::{AimIntent, DodgeIntent, DodgeRoll, MoveIntent, Player},
     schedule::GameSystemSet,
-    world::room::Room,
+    world::{
+        generator::generate_floor,
+        room::{CurrentFloor, RoomEntered, spawn_room},
+    },
 };
 use bevy::prelude::*;
 
@@ -53,11 +56,14 @@ pub(crate) fn plugin(app: &mut App) {
         .add_systems(Update, start_run.in_set(GameSystemSet::InputAndIntent));
 }
 
+/// Generates the Run's Floor from its seed and puts a fresh Mortal in
+/// the middle of its Start Room.
 pub(crate) fn start_run(
     mut requests: MessageReader<StartRun>,
     run_scoped: Query<Entity, With<RunScoped>>,
     tuning: Res<Tuning>,
     mut state: ResMut<NextState<AppState>>,
+    mut entered: MessageWriter<RoomEntered>,
     mut commands: Commands,
 ) {
     let Some(request) = requests.read().last() else {
@@ -74,12 +80,14 @@ pub(crate) fn start_run(
     commands.insert_resource(SpawnRng(fastrand::Rng::with_seed(seed ^ SPAWN_STREAM)));
     commands.insert_resource(AiRng(fastrand::Rng::with_seed(seed ^ AI_STREAM)));
 
-    commands.spawn((
-        Room {
-            interior: Rect::from_center_size(Vec2::ZERO, tuning.room.interior_size()),
-        },
-        RunScoped,
-    ));
+    let floor = CurrentFloor::new(generate_floor(seed, &tuning.floor));
+    let start = floor.current();
+    spawn_room(&mut commands, &floor, start, &tuning);
+    entered.write(RoomEntered {
+        room: start,
+        kind: floor.floor().room(start).kind(),
+    });
+    commands.insert_resource(floor);
     commands.spawn((
         Player,
         MoveIntent::default(),

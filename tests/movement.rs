@@ -67,13 +67,15 @@ fn walls_keep_the_player_inside_the_room_interior() {
     let max = t.room.interior_size() / 2.0 - Vec2::splat(t.player.radius);
     let centre = player_position(&mut app);
 
-    for (direction, expected) in [
-        (Vec2::X, Vec2::new(max.x, 0.0)),
-        (Vec2::NEG_X, Vec2::new(-max.x, 0.0)),
-        (Vec2::Y, Vec2::new(0.0, max.y)),
-        (Vec2::NEG_Y, Vec2::new(0.0, -max.y)),
+    // Pushing into each wall well clear of its door.
+    for (from, direction, expected) in [
+        (Vec2::new(0.0, 60.0), Vec2::X, Vec2::new(max.x, 60.0)),
+        (Vec2::new(0.0, 60.0), Vec2::NEG_X, Vec2::new(-max.x, 60.0)),
+        (Vec2::new(150.0, 0.0), Vec2::Y, Vec2::new(150.0, max.y)),
+        (Vec2::new(150.0, 0.0), Vec2::NEG_Y, Vec2::new(150.0, -max.y)),
     ] {
         start_run(&mut app, Some(1));
+        set_player_position(&mut app, centre + from);
         set_move_intent(&mut app, direction);
         step(&mut app, 600);
         let offset = player_position(&mut app) - centre;

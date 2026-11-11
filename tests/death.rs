@@ -86,8 +86,9 @@ fn gameplay_stops_on_game_over() {
 
 #[test]
 fn a_new_run_from_game_over_starts_fresh() {
-    let mut app = app_in_run_with_wave(1);
+    let mut app = app_in_run(1);
     let t = tuning(&app);
+    spawn_enemy(&mut app, RUSHER, Vec2::new(150.0, 0.0));
     set_aim_intent(&mut app, Vec2::X);
     set_fire_intent(&mut app, true);
     step(&mut app, 5);
@@ -102,7 +103,10 @@ fn a_new_run_from_game_over_starts_fresh() {
     assert_eq!(health.current(), t.player.max_hp);
     let weapon = player_weapon(&mut app);
     assert_eq!(weapon.id(), t.player.starting_weapon);
-    assert_eq!(enemies(&mut app).len(), t.spawns.wave.len());
+    assert!(
+        enemies(&mut app).is_empty(),
+        "the Start Room holds no enemies"
+    );
 
     // And it plays: the fresh player walks.
     set_move_intent(&mut app, Vec2::X);

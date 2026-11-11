@@ -47,8 +47,12 @@ pub struct CombatTuning {
 pub struct SpawnTuning {
     /// Enemies never appear closer than this to the player, px.
     pub min_distance: f32,
-    /// Enemy ids in `enemies.ron`, one per enemy in the Run's opening wave.
-    pub wave: Vec<String>,
+    /// Seconds an enemy's spawn warning shows before the enemy acts.
+    pub warning: f32,
+    /// Enemies per fight Room, rolled between these; their types are picked
+    /// by each enemy's spawn weight.
+    pub min_enemies: usize,
+    pub max_enemies: usize,
 }
 
 /// Screen shake (px), freeze frames (s), hit flashes (s) and knockback.
@@ -89,6 +93,10 @@ pub struct RoomTuning {
     pub interior_width: f32,
     pub interior_height: f32,
     pub wall_thickness: f32,
+    /// Width of wall a door opens, px.
+    pub door_width: f32,
+    /// How far inside the wall a player arrives through a door, px.
+    pub arrival_inset: f32,
 }
 
 /// Floor generation: how many Rooms, on how large a grid.
@@ -185,6 +193,9 @@ pub struct EnemyData {
     pub radius: f32,
     #[serde(default)]
     pub resistances: Resistances,
+    /// Relative odds the director picks it for a Room; 0 never.
+    #[serde(default)]
+    pub spawn_weight: f32,
     pub behaviour: EnemyBehaviour,
 }
 
@@ -241,5 +252,10 @@ impl Enemies {
 
     pub fn get(&self, id: &str) -> Option<&EnemyData> {
         self.0.get(id)
+    }
+
+    /// Every enemy type with its id, in no particular order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &EnemyData)> {
+        self.0.iter().map(|(id, data)| (id.as_str(), data))
     }
 }

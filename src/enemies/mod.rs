@@ -7,8 +7,7 @@ use crate::{
     combat::{Health, HitFlash},
     data::{Enemies, EnemyBehaviour, Tuning},
     kinematics::{Position, Velocity},
-    player::Player,
-    run::{RunScoped, StartRun, start_run},
+    run::RunScoped,
     schedule::GameSystemSet,
     world::room::Room,
 };
@@ -59,9 +58,6 @@ impl Default for AiRng {
     }
 }
 
-/// Tries at a spot far enough from the player before settling for the farthest.
-const SPAWN_TRIES: usize = 40;
-
 pub(crate) fn plugin(app: &mut App) {
     app.add_message::<SpawnEnemy>()
         .init_resource::<SpawnRng>()
@@ -69,10 +65,7 @@ pub(crate) fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
-                (spawn_opening_wave, spawn_enemies)
-                    .chain()
-                    .after(start_run)
-                    .in_set(GameSystemSet::InputAndIntent),
+                spawn_enemies.in_set(GameSystemSet::InputAndIntent),
                 (
                     rusher::steer,
                     gunner::steer,
@@ -87,41 +80,6 @@ pub(crate) fn plugin(app: &mut App) {
         );
 }
 
-/// Until Rooms hold their own fights, each Run opens with one wave of
-/// enemies placed away from the player.
-fn spawn_opening_wave(
-    mut requests: MessageReader<StartRun>,
-    tuning: Res<Tuning>,
-    catalog: Res<Enemies>,
-    mut rng: ResMut<SpawnRng>,
-    room: Single<&Room>,
-    player: Single<&Position, With<Player>>,
-    mut spawns: MessageWriter<SpawnEnemy>,
-) {
-    if requests.read().last().is_none() {
-        return;
-    }
-    let spawn = &tuning.spawns;
-    for id in &spawn.wave {
-        let data = catalog.get(id).expect("wave enemy id in enemies.ron");
-        let walkable = room.interior.inflate(-data.radius);
-        let mut best = walkable.center();
-        for _ in 0..SPAWN_TRIES {
-            let candidate = walkable.min + Vec2::new(rng.0.f32(), rng.0.f32()) * walkable.size();
-            if candidate.distance(player.0) > best.distance(player.0) {
-                best = candidate;
-            }
-            if best.distance(player.0) >= spawn.min_distance {
-                break;
-            }
-        }
-        spawns.write(SpawnEnemy {
-            id: id.clone(),
-            position: best,
-        });
-    }
-}
-
 fn spawn_enemies(
     mut requests: MessageReader<SpawnEnemy>,
     catalog: Res<Enemies>,
@@ -129,26 +87,39 @@ fn spawn_enemies(
     mut commands: Commands,
 ) {
     for request in requests.read() {
-        let data = catalog.get(&request.id).expect("enemy id in enemies.ron");
-        let mut enemy = commands.spawn((
-            Enemy {
-                id: request.id.clone(),
-            },
-            Health::new(data.max_hp),
-            data.resistances.clone(),
-            HitFlash::default(),
-            Position(request.position),
-            Velocity::default(),
-            Knockback::default(),
-            RunScoped,
-        ));
-        match data.behaviour {
-            EnemyBehaviour::Rusher(_) => enemy.insert(rusher::ContactCooldown::default()),
-            EnemyBehaviour::Gunner(gunner) => {
-                enemy.insert(gunner::Gunner::new(&gunner, &mut rng.0))
-            }
-        };
+        spawn(
+            &mut commands,
+            &catalog,
+            &mut rng.0,
+            &request.id,
+            request.position,
+        );
     }
+}
+
+/// Puts an active enemy of type `id` at `position`.
+pub(crate) fn spawn(
+    commands: &mut Commands,
+    catalog: &Enemies,
+    rng: &mut fastrand::Rng,
+    id: &str,
+    position: Vec2,
+) {
+    let data = catalog.get(id).expect("enemy id in enemies.ron");
+    let mut enemy = commands.spawn((
+        Enemy { id: id.to_owned() },
+        Health::new(data.max_hp),
+        data.resistances.clone(),
+        HitFlash::default(),
+        Position(position),
+        Velocity::default(),
+        Knockback::default(),
+        RunScoped,
+    ));
+    match data.behaviour {
+        EnemyBehaviour::Rusher(_) => enemy.insert(rusher::ContactCooldown::default()),
+        EnemyBehaviour::Gunner(gunner) => enemy.insert(gunner::Gunner::new(&gunner, rng)),
+    };
 }
 
 /// Each enemy's own velocity plus its knockback, kept inside the Room.
