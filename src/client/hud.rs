@@ -1,5 +1,5 @@
-//! The HUD band and the pause, dialogue and Game over overlays, pinned to
-//! the world camera.
+//! The HUD band and the pause, dialogue and Run end (Game over, Slice
+//! complete) overlays, pinned to the world camera.
 
 use super::camera::{HUD_HEIGHT, VIEW_HEIGHT, VIEW_WIDTH, WorldCamera};
 use crate::{
@@ -59,10 +59,10 @@ const Z_HUD: f32 = 900.0;
 struct PauseOverlay;
 
 #[derive(Component)]
-struct GameOverOverlay;
+struct RunEndOverlay;
 
 #[derive(Component)]
-struct GameOverText;
+struct RunEndText;
 
 /// Empties as the player loses HP.
 #[derive(Component)]
@@ -104,7 +104,7 @@ pub(super) fn plugin(app: &mut App) {
         Update,
         (
             show_pause_overlay,
-            show_game_over,
+            show_run_end,
             show_dialogue,
             (
                 fill_hp_gauge,
@@ -287,13 +287,13 @@ fn spawn_hud(
                 ));
             camera
                 .spawn((
-                    GameOverOverlay,
+                    RunEndOverlay,
                     Sprite::from_color(OVERLAY, below_hud),
                     Transform::from_xyz(0.0, -HUD_HEIGHT / 2.0, Z_HUD),
                     Visibility::Hidden,
                 ))
                 .with_child((
-                    GameOverText,
+                    RunEndText,
                     Text2d::default(),
                     TextFont {
                         font_size: FontSize::Px(TEXT_SIZE),
@@ -317,22 +317,27 @@ fn show_pause_overlay(
     };
 }
 
-/// Death ends the Run: how deep it got, and how to start the next.
-fn show_game_over(
+/// The Run is over, by death or by the Exit Elevator: how it ended, how
+/// deep it got, and how to start the next.
+fn show_run_end(
     state: Res<State<AppState>>,
     depth: Option<Res<Depth>>,
-    mut overlay: Single<&mut Visibility, With<GameOverOverlay>>,
-    mut text: Single<&mut Text2d, With<GameOverText>>,
+    mut overlay: Single<&mut Visibility, With<RunEndOverlay>>,
+    mut text: Single<&mut Text2d, With<RunEndText>>,
 ) {
-    let over = *state.get() == AppState::GameOver;
-    **overlay = if over {
+    let headline = match state.get() {
+        AppState::GameOver => Some("YOU DIED"),
+        AppState::SliceComplete => Some("THE ELEVATOR DESCENDS\nslice complete"),
+        AppState::InGame | AppState::Dialogue => None,
+    };
+    **overlay = if headline.is_some() {
         Visibility::Inherited
     } else {
         Visibility::Hidden
     };
-    if let (true, Some(depth)) = (over, depth) {
+    if let (Some(headline), Some(depth)) = (headline, depth) {
         let message = format!(
-            "YOU DIED\nreached Floor {}\npress Enter for a new Run",
+            "{headline}\nreached Floor {}\npress Enter for a new Run",
             depth.floor
         );
         if text.0 != message {

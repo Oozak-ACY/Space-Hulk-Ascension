@@ -1,5 +1,6 @@
 //! Enemies: spawning them, moving them, and how each kind fights.
 
+pub mod boss;
 pub mod gunner;
 pub mod rusher;
 
@@ -74,6 +75,7 @@ pub(crate) fn plugin(app: &mut App) {
                     separate_enemies,
                     rusher::touch,
                     gunner::shoot,
+                    boss::fire_rings,
                 )
                     .chain()
                     .in_set(GameSystemSet::PhysicsAndCombat),
@@ -121,6 +123,9 @@ pub(crate) fn spawn(
     match data.behaviour {
         EnemyBehaviour::Rusher(_) => enemy.insert(rusher::ContactCooldown::default()),
         EnemyBehaviour::Gunner(gunner) => enemy.insert(gunner::Gunner::new(&gunner, rng)),
+        EnemyBehaviour::Boss(boss) => {
+            enemy.insert((rusher::ContactCooldown::default(), boss::Boss::new(&boss)))
+        }
     };
 }
 

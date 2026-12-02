@@ -250,3 +250,22 @@ fn the_encounter_npc_offers_help_and_harvest() {
     );
     assert!(tuning.encounters.interact_range > 0.0);
 }
+
+#[test]
+fn bundled_floor_boss_is_a_boss_never_sent_into_combat_rooms() {
+    let tuning = Tuning::bundled().unwrap();
+    let enemies = Enemies::bundled().unwrap();
+    let boss = enemies
+        .get(&tuning.floor_boss.enemy)
+        .expect("the Floor Boss is in enemies.ron");
+    assert_eq!(boss.spawn_weight, 0.0);
+    let EnemyBehaviour::Boss(ring) = boss.behaviour else {
+        panic!("the Floor Boss has the Boss behaviour");
+    };
+    assert!(ring.ring_bullets > 0);
+    assert!(0.0 < ring.ring_warning && ring.ring_warning < ring.ring_interval);
+    assert!(tuning.floor_boss.elevator_radius > 0.0);
+    let rusher = enemies.get("cultist_rusher").unwrap();
+    assert!(boss.max_hp > 10.0 * rusher.max_hp, "high HP");
+    assert!(boss.speed < rusher.speed, "slow");
+}

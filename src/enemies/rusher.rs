@@ -1,15 +1,18 @@
-//! The rusher: charges straight at the player and hurts on contact.
+//! The rusher: charges straight at the player and hurts on contact. Every
+//! enemy with a [`ContactCooldown`] chases and touches this way, the Floor
+//! Boss included.
 
 use super::{Enemy, Knockback};
 use crate::{
     combat::{DamageRequest, HurtInvulnerability, health::is_untouchable},
-    data::{Enemies, EnemyBehaviour, Tuning},
+    data::{Enemies, Tuning},
     kinematics::{Position, Velocity},
     player::{DodgeRoll, Player},
 };
 use bevy::prelude::*;
 
-/// Seconds until this rusher's contact can hurt again.
+/// Seconds until this enemy's contact can hurt again; every enemy that
+/// carries it chases the player and hurts on touch.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct ContactCooldown(pub f32);
 
@@ -52,7 +55,7 @@ pub(super) fn touch(
     for (enemy, position, mut cooldown, mut knockback) in &mut rushers {
         cooldown.0 = (cooldown.0 - dt).max(0.0);
         let data = catalog.get(enemy.id()).expect("enemy id in enemies.ron");
-        let EnemyBehaviour::Rusher(contact) = data.behaviour else {
+        let Some(contact) = data.behaviour.contact() else {
             continue;
         };
         let reach = data.radius + tuning.player.radius;

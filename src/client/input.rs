@@ -55,7 +55,7 @@ pub(super) fn plugin(app: &mut App) {
             write_dodge_intent,
             write_fire_intent,
             request_pause,
-            request_new_run.run_if(in_state(AppState::GameOver)),
+            request_new_run.run_if(run_is_over),
             write_interact_intent.run_if(in_state(AppState::InGame)),
             write_switch_intent.run_if(in_state(AppState::InGame)),
             write_reload_intent.run_if(in_state(AppState::InGame)),
@@ -125,6 +125,11 @@ fn request_pause(
     if focus.read().any(|change| !change.focused) {
         pause.write(PauseRequest::Pause);
     }
+}
+
+/// The Run ended, in Game over or Slice complete.
+fn run_is_over(state: Res<State<AppState>>) -> bool {
+    matches!(state.get(), AppState::GameOver | AppState::SliceComplete)
 }
 
 fn request_new_run(keys: Res<ButtonInput<KeyCode>>, mut start_run: MessageWriter<StartRun>) {

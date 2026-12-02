@@ -1,9 +1,10 @@
 //! The Floor and its Rooms: generation, doors, sealing and clearing, the
-//! director that fills fight Rooms with enemies, Encounter Room NPCs and
-//! weapons lying on the floor.
+//! director that fills fight Rooms with enemies, Encounter Room NPCs,
+//! weapons lying on the floor, and the Exit Elevator behind the Floor Boss.
 
 pub mod director;
 pub mod encounter;
+pub mod exit;
 pub mod generator;
 pub mod pickup;
 pub mod room;

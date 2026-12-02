@@ -2,7 +2,10 @@
 //! spawn weight, places them away from the player, and shows a spawn warning
 //! where each will appear before it becomes active.
 
-use super::room::{Room, RoomEntered, RoomScoped};
+use super::{
+    generator::RoomKind,
+    room::{Room, RoomEntered, RoomScoped},
+};
 use crate::{
     allegiance::Allegiance,
     data::{Enemies, EnemyData, Tuning},
@@ -46,7 +49,8 @@ pub(crate) fn plugin(app: &mut App) {
 
 /// On entering a sealed Room, rolls how many enemies it holds and which —
 /// among the types hostile to the player's Allegiance, by spawn weight —
-/// and warns where each will appear.
+/// and warns where each will appear. A Boss Room holds the Floor Boss
+/// alone, whatever the player's Allegiance: it always guards the exit.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn fill_sealed_rooms(
     mut entered: MessageReader<RoomEntered>,
@@ -59,6 +63,19 @@ pub(super) fn fill_sealed_rooms(
     mut commands: Commands,
 ) {
     if entered.read().last().is_none() || !room.is_sealed() {
+        return;
+    }
+    let spawns = &tuning.spawns;
+    if room.kind == RoomKind::Boss {
+        let id = &tuning.floor_boss.enemy;
+        let data = catalog.get(id).expect("floor boss id in enemies.ron");
+        let at = place(
+            &mut rng.0,
+            room.interior.inflate(-data.radius),
+            player.0,
+            spawns.min_distance,
+        );
+        warn_of(&mut commands, id, at, spawns.warning);
         return;
     }
     // Sorted, so a seed replays whatever the catalog's map order.
@@ -77,7 +94,6 @@ pub(super) fn fill_sealed_rooms(
         return;
     };
     let total: f32 = pool.iter().map(|(_, data)| data.spawn_weight).sum();
-    let spawns = &tuning.spawns;
     let count = rng
         .0
         .u32(spawns.min_enemies as u32..=spawns.max_enemies as u32);
@@ -97,16 +113,21 @@ pub(super) fn fill_sealed_rooms(
             player.0,
             spawns.min_distance,
         );
-        commands.spawn((
-            SpawnWarning {
-                id: id.to_owned(),
-                left: spawns.warning,
-            },
-            Position(at),
-            RoomScoped,
-            RunScoped,
-        ));
+        warn_of(&mut commands, id, at, spawns.warning);
     }
+}
+
+/// An enemy of type `id` will appear at `at` in `warning` seconds.
+fn warn_of(commands: &mut Commands, id: &str, at: Vec2, warning: f32) {
+    commands.spawn((
+        SpawnWarning {
+            id: id.to_owned(),
+            left: warning,
+        },
+        Position(at),
+        RoomScoped,
+        RunScoped,
+    ));
 }
 
 /// A random spot in `walkable` at least `min_distance` from `player`, or

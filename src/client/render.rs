@@ -6,13 +6,14 @@
 use crate::{
     combat::{HitFlash, Hits, HurtInvulnerability, Projectile},
     data::Tuning,
-    enemies::{Enemy, gunner::Gunner},
+    enemies::{Enemy, boss::Boss, gunner::Gunner},
     kinematics::{Position, Velocity},
     player::{AimIntent, Player},
     schedule::GameSystemSet,
     world::{
         director::SpawnWarning,
         encounter::Npc,
+        exit::ExitElevator,
         pickup::WeaponPickup,
         room::{Door, Room, outward},
     },
@@ -26,6 +27,10 @@ const WALL_FACE: Color = Color::srgb(0.302, 0.322, 0.357);
 const MORTAL: Color = Color::srgb(0.624, 0.827, 0.561);
 const RUSHER: Color = Color::srgb(0.753, 0.224, 0.169);
 const GUNNER: Color = Color::srgb(0.612, 0.341, 0.659);
+const BOSS: Color = Color::srgb(0.482, 0.067, 0.122);
+/// The Floor Boss about to fire a ring.
+const BOSS_CHARGING: Color = Color::srgb(1.0, 0.420, 0.208);
+const ELEVATOR: Color = Color::srgb(0.302, 0.663, 0.796);
 const SURVIVOR: Color = Color::srgb(0.839, 0.749, 0.522);
 /// A survivor already dealt with.
 const SURVIVOR_SPENT: Color = Color::srgb(0.420, 0.388, 0.322);
@@ -44,6 +49,7 @@ const FLOOR_GRID_STEP: f32 = 16.0;
 const WALL_TOP_EDGE: f32 = 3.0;
 const MORTAL_SIZE: Vec2 = Vec2::new(10.0, 16.0);
 const ENEMY_SIZE: Vec2 = Vec2::new(12.0, 14.0);
+const BOSS_SIZE: Vec2 = Vec2::new(28.0, 34.0);
 /// A weapon lying on the floor, gleaming.
 const PICKUP: Color = Color::srgb(0.890, 0.776, 0.408);
 const PICKUP_SIZE: Vec2 = Vec2::new(12.0, 4.0);
@@ -86,13 +92,16 @@ pub(super) fn plugin(app: &mut App) {
             draw_new_players,
             draw_npcs,
             draw_new_pickups,
+            draw_new_elevators,
             draw_new_enemies,
             draw_new_projectiles,
             sync_positions,
             blink_spawn_warnings,
+            lay_elevators_on_the_floor,
             point_weapons,
             show_aim_warnings,
             flash_when_hit,
+            glow_while_charging,
             blink_while_invulnerable,
         )
             .chain()
@@ -289,6 +298,30 @@ fn draw_new_pickups(pickups: Query<Entity, Added<WeaponPickup>>, mut commands: C
     }
 }
 
+/// The Exit Elevator's platform, as wide as the reach that takes it.
+fn draw_new_elevators(
+    elevators: Query<Entity, Added<ExitElevator>>,
+    tuning: Res<Tuning>,
+    mut commands: Commands,
+) {
+    let size = Vec2::splat(tuning.floor_boss.elevator_radius * 2.0);
+    for entity in &elevators {
+        commands.entity(entity).insert((
+            Sprite::from_color(ELEVATOR, size),
+            Transform::default(),
+            Visibility::default(),
+        ));
+    }
+}
+
+/// The platform lies on the floor, under the player standing on it.
+fn lay_elevators_on_the_floor(mut elevators: Query<&mut Transform, With<ExitElevator>>) {
+    for mut transform in &mut elevators {
+        // Under the actors, whatever Y-sorting did.
+        transform.translation.z = Z_SPAWN_WARNINGS;
+    }
+}
+
 /// The colour a sprite returns to when it stops flashing.
 #[derive(Component)]
 struct BaseColor(Color);
@@ -320,12 +353,19 @@ fn draw_new_players(players: Query<Entity, Added<Player>>, mut commands: Command
 #[derive(Component)]
 struct AimWarningSprite;
 
-fn draw_new_enemies(enemies: Query<(Entity, Has<Gunner>), Added<Enemy>>, mut commands: Commands) {
-    for (entity, is_gunner) in &enemies {
-        let color = if is_gunner { GUNNER } else { RUSHER };
+fn draw_new_enemies(
+    enemies: Query<(Entity, Has<Gunner>, Has<Boss>), Added<Enemy>>,
+    mut commands: Commands,
+) {
+    for (entity, is_gunner, is_boss) in &enemies {
+        let (color, size) = match (is_gunner, is_boss) {
+            (_, true) => (BOSS, BOSS_SIZE),
+            (true, false) => (GUNNER, ENEMY_SIZE),
+            (false, false) => (RUSHER, ENEMY_SIZE),
+        };
         let mut enemy = commands.entity(entity);
         enemy.insert((
-            Sprite::from_color(color, ENEMY_SIZE),
+            Sprite::from_color(color, size),
             BaseColor(color),
             Anchor::BOTTOM_CENTER,
             Transform::default(),
@@ -363,6 +403,15 @@ fn show_aim_warnings(
 fn flash_when_hit(mut actors: Query<(&HitFlash, &BaseColor, &mut Sprite)>) {
     for (flash, base, mut sprite) in &mut actors {
         sprite.color = if flash.is_active() { FLASH } else { base.0 };
+    }
+}
+
+/// The Floor Boss glows before each ring, unless a hit is flashing it.
+fn glow_while_charging(mut bosses: Query<(&Boss, &HitFlash, &mut Sprite)>) {
+    for (boss, flash, mut sprite) in &mut bosses {
+        if boss.is_charging() && !flash.is_active() {
+            sprite.color = BOSS_CHARGING;
+        }
     }
 }
 

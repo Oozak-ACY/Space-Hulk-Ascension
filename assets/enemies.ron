@@ -37,4 +37,28 @@
             bullet_radius: 2.0,     // px
         )),
     ),
+    "chaos_champion": (
+        name: "Chaos Champion",     // the Floor Boss; tuning.ron's floor_boss names it
+        max_hp: 500.0,
+        speed: 35.0,                // px/s
+        steering: 3.0,              // 1/s approach toward its wanted velocity
+        radius: 14.0,               // px
+        spawn_weight: 0.0,          // never sent into Combat Rooms
+        faction: Chaos,
+        behaviour: Boss((
+            contact: (
+                damage: 15.0,
+                damage_type: Physical,
+                cooldown: 1.0,      // s before its contact can hurt again
+                recoil: 40.0,       // px/s it bounces back after hurting the player
+            ),
+            ring_interval: 2.5,     // s from one ring to the next
+            ring_warning: 0.6,      // s it glows before each ring
+            ring_bullets: 12,       // evenly spaced, the first aimed at the player
+            bullet_speed: 110.0,    // px/s
+            bullet_damage: 8.0,
+            bullet_damage_type: Physical,
+            bullet_radius: 3.0,     // px
+        )),
+    ),
 }

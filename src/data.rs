@@ -28,6 +28,7 @@ pub struct Tuning {
     pub allegiance: AllegianceTuning,
     pub encounters: EncounterTuning,
     pub start_relic: StartRelicTuning,
+    pub floor_boss: FloorBossTuning,
     pub juice: JuiceTuning,
     /// Longest frame the gameplay clock will advance by, in seconds.
     pub max_frame_delta: f32,
@@ -145,6 +146,16 @@ impl StartRelicTuning {
     pub fn offset(&self) -> Vec2 {
         Vec2::new(self.offset.0, self.offset.1)
     }
+}
+
+/// The Floor Boss guarding the Boss Room and the Exit Elevator it reveals.
+#[derive(Debug, Clone, Deserialize)]
+pub struct FloorBossTuning {
+    /// Enemy id in `enemies.ron` the Boss Room holds, alone.
+    pub enemy: String,
+    /// The player steps into the Exit Elevator within this distance plus
+    /// their own radius, px.
+    pub elevator_radius: f32,
 }
 
 /// Screen shake (px), freeze frames (s), hit flashes (s) and knockback.
@@ -363,6 +374,39 @@ pub enum EnemyBehaviour {
     Rusher(ContactData),
     /// Keeps its distance, strafes, and fires telegraphed bullets.
     Gunner(GunnerData),
+    /// Chases slowly, hurts on contact and fires telegraphed rings of bullets.
+    Boss(BossData),
+}
+
+impl EnemyBehaviour {
+    /// How it hurts on contact, if it does.
+    pub fn contact(&self) -> Option<ContactData> {
+        match self {
+            Self::Rusher(contact) => Some(*contact),
+            Self::Boss(boss) => Some(boss.contact),
+            Self::Gunner(_) => None,
+        }
+    }
+}
+
+/// How a Floor Boss hurts on contact and fires its rings.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct BossData {
+    pub contact: ContactData,
+    /// Seconds from one ring to the next; the first comes one interval
+    /// after it appears.
+    pub ring_interval: f32,
+    /// Seconds before each ring that it shows it is about to fire.
+    pub ring_warning: f32,
+    /// Bullets per ring, evenly spaced, the first aimed at the player.
+    pub ring_bullets: u32,
+    /// px/s.
+    pub bullet_speed: f32,
+    /// Damage of each bullet, before Resistances.
+    pub bullet_damage: f32,
+    pub bullet_damage_type: DamageType,
+    /// Collision circle, px.
+    pub bullet_radius: f32,
 }
 
 /// How a gunner keeps its distance and shoots.

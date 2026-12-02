@@ -44,6 +44,7 @@ pub(crate) fn plugin(app: &mut App) {
             .chain()
             .after(crate::enemies::move_enemies)
             .after(crate::enemies::gunner::shoot)
+            .after(crate::enemies::boss::fire_rings)
             .in_set(GameSystemSet::PhysicsAndCombat),
     );
 }

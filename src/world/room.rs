@@ -144,6 +144,12 @@ pub(crate) fn plugin(app: &mut App) {
                 super::encounter::place_npcs,
                 super::pickup::place_start_relic,
                 clear_rooms,
+                (
+                    super::exit::place_exit_elevator,
+                    super::exit::take_exit_elevator,
+                )
+                    .chain()
+                    .run_if(super::exit::player_alive),
             )
                 .chain()
                 .in_set(GameSystemSet::WorldReaction),

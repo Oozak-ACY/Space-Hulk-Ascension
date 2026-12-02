@@ -1,5 +1,6 @@
 //! Run lifecycle: a "start Run" request clears every Run-scoped entity and
-//! sets up a fresh Run; death ends it in Game over.
+//! sets up a fresh Run; death ends it in Game over, the Exit Elevator in
+//! Slice complete.
 
 use crate::{
     combat::{
@@ -35,6 +36,9 @@ pub enum AppState {
     Dialogue,
     /// The Run ended in death; a "start Run" request begins the next one.
     GameOver,
+    /// The player took the Exit Elevator: the slice is won, and a "start
+    /// Run" request begins the next Run.
+    SliceComplete,
 }
 
 /// How deep the current Run has reached.
