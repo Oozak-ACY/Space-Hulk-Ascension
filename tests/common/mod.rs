@@ -7,7 +7,7 @@ use bevy::{
     prelude::*,
 };
 use space_hulk_ascension::{
-    combat::{DamageRequest, DamageType, FireIntent, Health, Projectile, Weapon},
+    combat::{Arsenal, DamageRequest, DamageType, FireIntent, Health, Projectile, Weapon},
     data::{Tuning, WeaponData, Weapons},
     enemies::{Enemy, SpawnEnemy, gunner::Gunner},
     headless,
@@ -94,9 +94,10 @@ pub fn set_fire_intent(app: &mut App, held: bool) {
     app.world_mut().get_mut::<FireIntent>(player).unwrap().0 = held;
 }
 
+/// The weapon in the player's hand.
 pub fn player_weapon(app: &mut App) -> Weapon {
     let player = player(app);
-    app.world().get::<Weapon>(player).unwrap().clone()
+    app.world().get::<Arsenal>(player).unwrap().active().clone()
 }
 
 pub fn weapon_data(app: &App, id: &str) -> WeaponData {

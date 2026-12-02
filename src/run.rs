@@ -2,11 +2,15 @@
 //! sets up a fresh Run; death ends it in Game over.
 
 use crate::{
-    combat::{FireIntent, Health, HitFlash, HurtInvulnerability, ShotRng, Weapon},
+    combat::{
+        Arsenal, FireIntent, Health, HitFlash, HurtInvulnerability, ReloadIntent, ShotRng,
+        SwitchIntent, Weapon,
+    },
     data::Tuning,
     enemies::{AiRng, SpawnRng},
     kinematics::{Position, Velocity},
     player::{AimIntent, DodgeIntent, DodgeRoll, MoveIntent, Player},
+    quests::ActiveQuests,
     schedule::GameSystemSet,
     world::{
         encounter::InteractIntent,
@@ -98,8 +102,13 @@ pub(crate) fn start_run(
         DodgeIntent::default(),
         InteractIntent::default(),
         DodgeRoll::default(),
-        FireIntent::default(),
-        Weapon::new(tuning.player.starting_weapon.clone()),
+        (
+            FireIntent::default(),
+            SwitchIntent::default(),
+            ReloadIntent::default(),
+            Arsenal::new(Weapon::new(tuning.player.starting_weapon.clone())),
+        ),
+        ActiveQuests::default(),
         Health::new(tuning.player.max_hp),
         tuning.player.resistances.clone(),
         HurtInvulnerability::default(),

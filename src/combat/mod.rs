@@ -11,7 +11,9 @@ pub use health::{
     HurtInvulnerability,
 };
 pub use projectile::{Projectile, ShotRng};
-pub use weapons::{FireIntent, Hits, ShotRequest, Weapon};
+pub use weapons::{
+    Arsenal, FireIntent, Hits, ReloadIntent, ShotRequest, SwitchIntent, Weapon, WeaponSwitch,
+};
 
 use bevy::prelude::*;
 

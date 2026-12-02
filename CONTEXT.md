@@ -116,6 +116,10 @@ _Avoid_: Evolving weapon
 **Evolution**:
 A Living Weapon advancing to its next stage. Reserved for weapons only.
 
+**Dormant Living Weapon**:
+A Living Weapon whose quest failed: its spirit sleeps and it cannot Evolve, though it still fires. It re-offers its quest on the next Floor.
+_Avoid_: Broken, disabled
+
 **Active Quest**:
 Any objective the player currently holds; several can be held at once and may conflict.
 

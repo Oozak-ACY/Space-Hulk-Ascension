@@ -5,6 +5,7 @@ use crate::{
     allegiance::{Faction, Side},
     combat::{DamageType, Resistances},
     psyche::PsycheState,
+    quests::{QuestFailTrigger, QuestObjective, QuestReward, QuestSource},
 };
 use bevy::{platform::collections::HashMap, prelude::*};
 use serde::Deserialize;
@@ -13,6 +14,7 @@ const TUNING_RON: &str = include_str!("../assets/tuning.ron");
 const WEAPONS_RON: &str = include_str!("../assets/weapons.ron");
 const ENEMIES_RON: &str = include_str!("../assets/enemies.ron");
 const ENCOUNTERS_RON: &str = include_str!("../assets/encounters.ron");
+const QUESTS_RON: &str = include_str!("../assets/quests.ron");
 
 /// Global balance values from `assets/tuning.ron`.
 #[derive(Resource, Debug, Clone, Deserialize)]
@@ -25,6 +27,7 @@ pub struct Tuning {
     pub psyche: PsycheTuning,
     pub allegiance: AllegianceTuning,
     pub encounters: EncounterTuning,
+    pub start_relic: StartRelicTuning,
     pub juice: JuiceTuning,
     /// Longest frame the gameplay clock will advance by, in seconds.
     pub max_frame_delta: f32,
@@ -127,6 +130,23 @@ pub struct EncounterTuning {
     pub interact_range: f32,
 }
 
+/// The Living Weapon lying in every Start Room until the player holds it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct StartRelicTuning {
+    /// Weapon id in `weapons.ron`.
+    pub weapon: String,
+    /// Where it lies, px from the Start Room's centre.
+    pub offset: (f32, f32),
+    /// The player picks it up within this distance plus their own radius, px.
+    pub pickup_radius: f32,
+}
+
+impl StartRelicTuning {
+    pub fn offset(&self) -> Vec2 {
+        Vec2::new(self.offset.0, self.offset.1)
+    }
+}
+
 /// Screen shake (px), freeze frames (s), hit flashes (s) and knockback.
 #[derive(Debug, Clone, Deserialize)]
 pub struct JuiceTuning {
@@ -218,12 +238,69 @@ pub struct WeaponData {
     pub spread: f32,
     pub projectile_radius: f32,
     pub profile: WeaponProfile,
+    /// Set for a Living Weapon: the quest it attaches and its stages.
+    #[serde(default)]
+    pub living: Option<LivingWeaponData>,
+}
+
+impl WeaponData {
+    /// The damage multiplier at Evolution `stage` (1 is the first); a
+    /// weapon that never Evolves stays at 1.
+    pub fn damage_multiplier(&self, stage: usize) -> f32 {
+        self.living
+            .as_ref()
+            .and_then(|living| living.stages.get(stage.saturating_sub(1)))
+            .map_or(1.0, |stage| stage.damage_multiplier)
+    }
+
+    /// How many stages it has; 1 unless it is a Living Weapon.
+    pub fn stage_count(&self) -> usize {
+        self.living
+            .as_ref()
+            .map_or(1, |living| living.stages.len().max(1))
+    }
 }
 
 /// What stops a weapon firing forever.
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub enum WeaponProfile {
     Overheat(OverheatData),
+    Reload(ReloadData),
+}
+
+impl WeaponProfile {
+    /// Rounds per magazine; `None` for a weapon that overheats.
+    pub fn magazine(&self) -> Option<u32> {
+        match self {
+            Self::Reload(reload) => Some(reload.magazine),
+            Self::Overheat(_) => None,
+        }
+    }
+}
+
+/// A magazine that empties and must be reloaded.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct ReloadData {
+    /// Rounds per magazine.
+    pub magazine: u32,
+    /// Seconds to reload; starts by itself once the magazine is empty.
+    pub reload: f32,
+}
+
+/// A weapon with a dormant spirit and its own quest.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LivingWeaponData {
+    /// Quest id in `quests.ron` attached when it is picked up.
+    pub quest: String,
+    /// Stage 1, then each Evolution in turn.
+    pub stages: Vec<EvolutionStage>,
+}
+
+/// What a Living Weapon is like at one of its stages.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct EvolutionStage {
+    /// Scales the weapon's damage at this stage.
+    pub damage_multiplier: f32,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -245,6 +322,11 @@ impl Weapons {
 
     pub fn get(&self, id: &str) -> Option<&WeaponData> {
         self.0.get(id)
+    }
+
+    /// Every weapon with its id, in no particular order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &WeaponData)> {
+        self.0.iter().map(|(id, data)| (id.as_str(), data))
     }
 }
 
@@ -370,6 +452,38 @@ impl Encounters {
 
     /// The Encounter under `id`, if `encounters.ron` defines it.
     pub fn get(&self, id: &str) -> Option<&EncounterData> {
+        self.0.get(id)
+    }
+}
+
+/// Every quest from `assets/quests.ron`, by quest id.
+#[derive(Resource, Debug, Clone, Deserialize)]
+#[serde(transparent)]
+pub struct Quests(HashMap<String, QuestData>);
+
+/// What a quest asks, what ends it, and what it gives.
+#[derive(Debug, Clone, Deserialize)]
+pub struct QuestData {
+    /// Shown on the HUD.
+    pub title: String,
+    /// Who gave it; decides what completion and failure do.
+    pub source: QuestSource,
+    pub objective: QuestObjective,
+    /// Progress needed to complete it.
+    pub target: u32,
+    /// Any one of these fails it.
+    pub fail_triggers: Vec<QuestFailTrigger>,
+    pub reward: QuestReward,
+}
+
+impl Quests {
+    /// Parses the bundled `quests.ron`.
+    pub fn bundled() -> Result<Self, ron::error::SpannedError> {
+        ron::from_str(QUESTS_RON)
+    }
+
+    /// The quest under `id`, if `quests.ron` defines it.
+    pub fn get(&self, id: &str) -> Option<&QuestData> {
         self.0.get(id)
     }
 }

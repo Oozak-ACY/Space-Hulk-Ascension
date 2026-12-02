@@ -1,0 +1,16 @@
+// Active Quests, keyed by quest id (ADR 0003). A quest's source decides what
+// completing or failing it does: a Living Weapon Evolves on completion and
+// goes Dormant on failure.
+{
+    "relic_bolter_untouched": (
+        title: "Clear 3 Rooms untouched",
+        source: LivingWeapon("relic_bolter"),
+        objective: ClearRooms,      // each cleared Combat or Boss Room
+        target: 3,
+        fail_triggers: [
+            TookDamage,
+            PsycheCrossedBelow(-20), // also fails if already below when attached
+        ],
+        reward: (psyche: 10),
+    ),
+}

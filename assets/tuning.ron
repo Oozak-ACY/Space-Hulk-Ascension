@@ -78,6 +78,11 @@
         npc: "survivor",            // id in encounters.ron held by every Encounter Room
         interact_range: 24.0,       // px from an NPC within which E talks to it
     ),
+    start_relic: (
+        weapon: "relic_bolter",     // id in weapons.ron lying in the Start Room
+        offset: (0.0, 48.0),        // px from the Start Room's centre
+        pickup_radius: 6.0,         // px; walking within it (plus the player's radius) picks it up
+    ),
     juice: (
         shake_on_hit: 1.0,          // px
         shake_on_kill: 3.0,

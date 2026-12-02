@@ -23,6 +23,7 @@ fn laspistol(app: &App) -> WeaponData {
 fn overheat(weapon: &WeaponData) -> OverheatData {
     match weapon.profile {
         WeaponProfile::Overheat(overheat) => overheat,
+        WeaponProfile::Reload(_) => panic!("the laspistol overheats"),
     }
 }
 

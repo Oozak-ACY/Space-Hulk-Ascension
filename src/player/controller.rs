@@ -109,7 +109,7 @@ fn start_dodge_roll(
     }
 }
 
-fn move_player(
+pub(crate) fn move_player(
     time: Res<Time>,
     tuning: Res<Tuning>,
     room: Single<&Room>,

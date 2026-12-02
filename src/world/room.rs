@@ -142,6 +142,7 @@ pub(crate) fn plugin(app: &mut App) {
                 walk_through_doors,
                 super::director::fill_sealed_rooms,
                 super::encounter::place_npcs,
+                super::pickup::place_start_relic,
                 clear_rooms,
             )
                 .chain()

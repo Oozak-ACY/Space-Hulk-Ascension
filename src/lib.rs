@@ -15,6 +15,7 @@ pub mod kinematics;
 pub mod pause;
 pub mod player;
 pub mod psyche;
+pub mod quests;
 pub mod run;
 pub mod schedule;
 pub mod world;
@@ -42,6 +43,7 @@ impl Plugin for GameplayPlugin {
                 pause::plugin,
                 run::plugin,
                 psyche::plugin,
+                quests::plugin,
                 allegiance::plugin,
                 player::plugin,
                 combat::plugin,

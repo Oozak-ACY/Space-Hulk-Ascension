@@ -16,4 +16,26 @@
             lockout: 1.0,           // s unable to fire after overheating; heat is 0 afterwards
         )),
     ),
+    "relic_bolter": (
+        name: "Relic Bolter",
+        damage: 18.0,
+        damage_type: Physical,
+        interval: 0.25,
+        speed: 300.0,
+        spread: 6.0,
+        projectile_radius: 3.0,
+        profile: Reload((
+            magazine: 12,           // rounds before it must reload
+            reload: 1.6,            // s; starts by itself when empty, or on R
+        )),
+        // A Living Weapon: picking it up attaches this quest (quests.ron).
+        living: Some((
+            quest: "relic_bolter_untouched",
+            // Stage 1, then each Evolution.
+            stages: [
+                (damage_multiplier: 1.0),
+                (damage_multiplier: 1.5),
+            ],
+        )),
+    ),
 }

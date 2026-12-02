@@ -3,10 +3,11 @@
 
 use super::camera::{HUD_HEIGHT, VIEW_HEIGHT, VIEW_WIDTH, WorldCamera};
 use crate::{
-    combat::{Health, Weapon},
-    data::{Encounters, Tuning, Weapons},
+    combat::{Arsenal, Health},
+    data::{Encounters, Quests, Tuning, WeaponProfile, Weapons},
     player::{DodgeRoll, Player},
     psyche::Psyche,
+    quests::ActiveQuests,
     run::{AppState, Depth},
     schedule::GameSystemSet,
     world::encounter::Dialogue,
@@ -17,7 +18,8 @@ const HUD_BACKGROUND: Color = Color::srgb(0.059, 0.063, 0.075);
 const OVERLAY: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 const TEXT: Color = Color::srgb(0.85, 0.85, 0.85);
 const TEXT_SIZE: f32 = 16.0;
-/// The two-line Psyche readout at the HUD's right end.
+/// The two-line Psyche readout at the HUD's right end, and the Active
+/// Quests under the HUD at the play area's top-left.
 const SMALL_TEXT_SIZE: f32 = 10.0;
 const HP_TRACK: Color = Color::srgb(0.157, 0.165, 0.188);
 const HP: Color = Color::srgb(0.878, 0.314, 0.314);
@@ -30,6 +32,14 @@ const HEAT_TRACK: Color = Color::srgb(0.157, 0.165, 0.188);
 const HEAT: Color = Color::srgb(1.0, 0.604, 0.235);
 const OVERHEAT: Color = Color::srgb(1.0, 0.231, 0.122);
 const HEAT_GAUGE_SIZE: Vec2 = Vec2::new(64.0, 4.0);
+const PIP: Color = Color::srgb(0.890, 0.776, 0.408);
+const PIP_SPENT: Color = Color::srgb(0.157, 0.165, 0.188);
+/// The weapon name of a Living Weapon that has Evolved.
+const EVOLVED: Color = Color::srgb(1.0, 0.843, 0.0);
+/// The weapon name of a Living Weapon whose spirit sleeps.
+const DORMANT: Color = Color::srgb(0.420, 0.447, 0.494);
+/// Ammo pips share the heat gauge's place; they shrink to fit a large magazine.
+const PIP_GAP: f32 = 1.0;
 const HUD_MARGIN: f32 = 8.0;
 /// From the HP label's left edge to the gauge's.
 const HP_GAUGE_OFFSET: f32 = 24.0;
@@ -65,9 +75,19 @@ struct RollGaugeFill;
 #[derive(Component)]
 struct WeaponName;
 
-/// Fills as the weapon heats up; drains through the overheat lockout.
+/// Fills as the weapon heats up and drains through the overheat lockout;
+/// for a weapon that reloads, fills through the reload.
 #[derive(Component)]
-struct HeatGaugeFill;
+struct WeaponGaugeFill;
+
+/// One round of the magazine in hand, by its index; hidden for a weapon that
+/// overheats and while reloading.
+#[derive(Component)]
+struct AmmoPip(u32);
+
+/// Each Active Quest's title and progress.
+#[derive(Component)]
+struct QuestReadout;
 
 /// Psyche's value over its Psyche State's name.
 #[derive(Component)]
@@ -86,13 +106,28 @@ pub(super) fn plugin(app: &mut App) {
             show_pause_overlay,
             show_game_over,
             show_dialogue,
-            (fill_hp_gauge, fill_roll_gauge, show_weapon, show_psyche)
+            (
+                fill_hp_gauge,
+                fill_roll_gauge,
+                show_weapon,
+                show_psyche,
+                show_quests,
+            )
                 .in_set(GameSystemSet::RenderSync),
         ),
     );
 }
 
-fn spawn_hud(camera: Single<Entity, With<WorldCamera>>, mut commands: Commands) {
+fn spawn_hud(
+    camera: Single<Entity, With<WorldCamera>>,
+    weapons: Res<Weapons>,
+    mut commands: Commands,
+) {
+    let largest_magazine = weapons
+        .iter()
+        .filter_map(|(_, data)| data.profile.magazine())
+        .max()
+        .unwrap_or(0);
     let view = Vec2::new(VIEW_WIDTH as f32, VIEW_HEIGHT as f32);
     let below_hud = Vec2::new(view.x, view.y - HUD_HEIGHT);
     commands
@@ -172,11 +207,20 @@ fn spawn_hud(camera: Single<Entity, With<WorldCamera>>, mut commands: Commands) 
                         Transform::from_xyz(heat, 0.0, 1.0),
                     ));
                     band.spawn((
-                        HeatGaugeFill,
+                        WeaponGaugeFill,
                         Sprite::from_color(HEAT, HEAT_GAUGE_SIZE),
                         Anchor::CENTER_LEFT,
                         Transform::from_xyz(heat, 0.0, 2.0).with_scale(Vec3::new(0.0, 1.0, 1.0)),
                     ));
+                    for index in 0..largest_magazine {
+                        band.spawn((
+                            AmmoPip(index),
+                            Sprite::from_color(PIP, Vec2::ONE),
+                            Anchor::CENTER_LEFT,
+                            Transform::from_xyz(heat, 0.0, 3.0),
+                            Visibility::Hidden,
+                        ));
+                    }
                     band.spawn((
                         PsycheReadout,
                         Text2d::default(),
@@ -190,6 +234,21 @@ fn spawn_hud(camera: Single<Entity, With<WorldCamera>>, mut commands: Commands) 
                         Transform::from_xyz(view.x / 2.0 - HUD_MARGIN, 0.0, 1.0),
                     ));
                 });
+            camera.spawn((
+                QuestReadout,
+                Text2d::default(),
+                TextFont {
+                    font_size: FontSize::Px(SMALL_TEXT_SIZE),
+                    ..default()
+                },
+                TextColor(TEXT),
+                Anchor::TOP_LEFT,
+                Transform::from_xyz(
+                    -view.x / 2.0 + HUD_MARGIN,
+                    view.y / 2.0 - HUD_HEIGHT - HUD_MARGIN / 2.0,
+                    Z_HUD,
+                ),
+            ));
             camera
                 .spawn((
                     PauseOverlay,
@@ -309,20 +368,31 @@ fn fill_roll_gauge(
     };
 }
 
-/// The weapon's name, or OVERHEAT in its place while locked out.
+/// A HUD bar's fill: stretched along x and tinted.
+type Fill<'a> = (&'a mut Transform, &'a mut Sprite);
+
+/// The weapon in hand: its name (OVERHEAT in its place while locked out,
+/// tinted once Evolved or Dormant), then its heat, its rounds left as pips,
+/// or its reload progress.
 fn show_weapon(
     catalog: Res<Weapons>,
-    player: Option<Single<&Weapon, With<Player>>>,
+    player: Option<Single<&Arsenal, With<Player>>>,
     mut name: Single<(&mut Text2d, &mut TextColor), With<WeaponName>>,
-    mut fill: Single<(&mut Transform, &mut Sprite), With<HeatGaugeFill>>,
+    mut fill: Single<Fill, (With<WeaponGaugeFill>, Without<AmmoPip>)>,
+    mut pips: Query<(&AmmoPip, Fill, &mut Visibility), Without<WeaponGaugeFill>>,
 ) {
-    let Some(weapon) = player else {
+    let Some(arsenal) = player else {
         return;
     };
+    let weapon = arsenal.active();
     let data = catalog.get(weapon.id()).expect("weapon id in weapons.ron");
     let overheated = weapon.is_overheated();
     let (label, colour) = if overheated {
         ("OVERHEAT".to_owned(), OVERHEAT)
+    } else if weapon.is_dormant() {
+        (data.name.to_uppercase(), DORMANT)
+    } else if weapon.stage() > 1 {
+        (data.name.to_uppercase(), EVOLVED)
     } else {
         (data.name.to_uppercase(), TEXT)
     };
@@ -331,9 +401,59 @@ fn show_weapon(
         text.0 = label;
     }
     text_colour.0 = colour;
+
     let (transform, sprite) = &mut *fill;
-    transform.scale.x = weapon.heat_fraction(data);
-    sprite.color = if overheated { OVERHEAT } else { HEAT };
+    let rounds = weapon.rounds(data).filter(|_| !weapon.is_reloading());
+    match data.profile {
+        WeaponProfile::Overheat(_) => {
+            transform.scale.x = weapon.heat_fraction(data);
+            sprite.color = if overheated { OVERHEAT } else { HEAT };
+        }
+        WeaponProfile::Reload(_) => {
+            transform.scale.x = weapon.reload_progress(data);
+            sprite.color = PIP;
+        }
+    }
+
+    let magazine = data.profile.magazine().unwrap_or(0);
+    let pip_width = if magazine > 0 {
+        (HEAT_GAUGE_SIZE.x + PIP_GAP) / magazine as f32 - PIP_GAP
+    } else {
+        0.0
+    };
+    let left = transform.translation.x;
+    for (pip, (mut pip_transform, mut pip_sprite), mut visibility) in &mut pips {
+        let Some(rounds) = rounds.filter(|_| pip.0 < magazine) else {
+            *visibility = Visibility::Hidden;
+            continue;
+        };
+        *visibility = Visibility::Inherited;
+        pip_sprite.custom_size = Some(Vec2::new(pip_width, HEAT_GAUGE_SIZE.y));
+        pip_sprite.color = if pip.0 < rounds { PIP } else { PIP_SPENT };
+        pip_transform.translation.x = left + pip.0 as f32 * (pip_width + PIP_GAP);
+    }
+}
+
+/// Each Active Quest as its title and progress, e.g. "Clear 3 Rooms 1/3".
+fn show_quests(
+    catalog: Res<Quests>,
+    player: Option<Single<&ActiveQuests, With<Player>>>,
+    mut readout: Single<&mut Text2d, With<QuestReadout>>,
+) {
+    let text = player.map_or_else(String::new, |quests| {
+        quests
+            .quests()
+            .iter()
+            .map(|quest| {
+                let data = catalog.get(quest.id()).expect("quest id in quests.ron");
+                format!("{}  {}/{}", data.title, quest.progress(), data.target)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    });
+    if readout.0 != text {
+        readout.0 = text;
+    }
 }
 
 fn show_psyche(psyche: Res<Psyche>, mut readout: Single<&mut Text2d, With<PsycheReadout>>) {

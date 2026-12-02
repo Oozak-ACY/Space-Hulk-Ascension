@@ -13,6 +13,7 @@ use crate::{
     world::{
         director::SpawnWarning,
         encounter::Npc,
+        pickup::WeaponPickup,
         room::{Door, Room, outward},
     },
 };
@@ -43,6 +44,9 @@ const FLOOR_GRID_STEP: f32 = 16.0;
 const WALL_TOP_EDGE: f32 = 3.0;
 const MORTAL_SIZE: Vec2 = Vec2::new(10.0, 16.0);
 const ENEMY_SIZE: Vec2 = Vec2::new(12.0, 14.0);
+/// A weapon lying on the floor, gleaming.
+const PICKUP: Color = Color::srgb(0.890, 0.776, 0.408);
+const PICKUP_SIZE: Vec2 = Vec2::new(12.0, 4.0);
 /// Lying wounded on the floor.
 const SURVIVOR_SIZE: Vec2 = Vec2::new(16.0, 6.0);
 /// Times per second the player blinks while invulnerable after a hit.
@@ -81,6 +85,7 @@ pub(super) fn plugin(app: &mut App) {
             draw_new_spawn_warnings,
             draw_new_players,
             draw_npcs,
+            draw_new_pickups,
             draw_new_enemies,
             draw_new_projectiles,
             sync_positions,
@@ -268,6 +273,16 @@ fn draw_npcs(npcs: Query<(Entity, &Npc), Changed<Npc>>, mut commands: Commands) 
         };
         commands.entity(entity).insert((
             Sprite::from_color(color, SURVIVOR_SIZE),
+            Anchor::BOTTOM_CENTER,
+            Transform::default(),
+        ));
+    }
+}
+
+fn draw_new_pickups(pickups: Query<Entity, Added<WeaponPickup>>, mut commands: Commands) {
+    for entity in &pickups {
+        commands.entity(entity).insert((
+            Sprite::from_color(PICKUP, PICKUP_SIZE),
             Anchor::BOTTOM_CENTER,
             Transform::default(),
         ));

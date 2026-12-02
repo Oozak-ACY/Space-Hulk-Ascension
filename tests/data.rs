@@ -2,7 +2,8 @@
 
 use space_hulk_ascension::{
     combat::DamageType,
-    data::{Enemies, EnemyBehaviour, Tuning, WeaponProfile, Weapons},
+    data::{Enemies, EnemyBehaviour, Quests, Tuning, WeaponProfile, Weapons},
+    quests::{QuestFailTrigger, QuestObjective, QuestSource},
 };
 
 #[test]
@@ -116,11 +117,70 @@ fn bundled_weapons_parse_and_hold_spec_values() {
     assert_eq!(laspistol.interval, 0.20);
     assert_eq!(laspistol.speed, 360.0);
     assert_eq!(laspistol.spread, 4.0);
-    let WeaponProfile::Overheat(overheat) = laspistol.profile;
+    let WeaponProfile::Overheat(overheat) = laspistol.profile else {
+        panic!("the laspistol overheats");
+    };
     assert_eq!(overheat.heat_per_shot, 15.0);
     assert_eq!(overheat.max_heat, 100.0);
     assert_eq!(overheat.cooling, 40.0);
     assert_eq!(overheat.lockout, 1.0);
+    assert!(laspistol.living.is_none());
+
+    let bolter = weapons
+        .get("relic_bolter")
+        .expect("the Relic Bolter is defined");
+    assert_eq!(bolter.name, "Relic Bolter");
+    assert_eq!(bolter.damage, 18.0);
+    assert_eq!(bolter.interval, 0.25);
+    assert_eq!(bolter.speed, 300.0);
+    assert_eq!(bolter.spread, 6.0);
+    let WeaponProfile::Reload(reload) = bolter.profile else {
+        panic!("the Relic Bolter reloads");
+    };
+    assert_eq!(reload.magazine, 12);
+    assert_eq!(reload.reload, 1.6);
+    let living = bolter.living.as_ref().expect("a Living Weapon");
+    assert_eq!(living.stages.len(), 2);
+    assert_eq!(living.stages[0].damage_multiplier, 1.0);
+}
+
+#[test]
+fn the_relic_bolter_quest_holds_the_spec_values() {
+    let weapons = Weapons::bundled().unwrap();
+    let quests = Quests::bundled().expect("quests.ron must parse");
+    let id = &weapons
+        .get("relic_bolter")
+        .unwrap()
+        .living
+        .as_ref()
+        .unwrap()
+        .quest;
+    let quest = quests.get(id).expect("the Relic Bolter's quest is defined");
+    assert_eq!(
+        quest.source,
+        QuestSource::LivingWeapon("relic_bolter".into())
+    );
+    assert_eq!(quest.objective, QuestObjective::ClearRooms);
+    assert_eq!(quest.target, 3);
+    assert_eq!(
+        quest.fail_triggers,
+        [
+            QuestFailTrigger::TookDamage,
+            QuestFailTrigger::PsycheCrossedBelow(-20)
+        ]
+    );
+    assert_eq!(quest.reward.psyche, 10);
+}
+
+#[test]
+fn the_start_relic_is_a_living_weapon() {
+    let tuning = Tuning::bundled().unwrap();
+    let weapons = Weapons::bundled().unwrap();
+    let relic = weapons
+        .get(&tuning.start_relic.weapon)
+        .expect("the start relic is defined");
+    assert!(relic.living.is_some());
+    assert!(tuning.start_relic.pickup_radius > 0.0);
 }
 
 #[test]

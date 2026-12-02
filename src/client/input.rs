@@ -3,7 +3,7 @@
 
 use super::camera::{ScreenCamera, WorldCamera, cursor_to_world};
 use crate::{
-    combat::FireIntent,
+    combat::{FireIntent, ReloadIntent, SwitchIntent, WeaponSwitch},
     kinematics::Position,
     pause::PauseRequest,
     player::{AimIntent, DodgeIntent, MoveIntent, Player},
@@ -12,6 +12,7 @@ use crate::{
     world::encounter::{DialogueChoice, InteractIntent},
 };
 use bevy::{
+    input::mouse::{MouseScrollUnit, MouseWheel},
     prelude::*,
     window::{PrimaryWindow, WindowFocused},
 };
@@ -27,6 +28,11 @@ const FIRE_BUTTON: MouseButton = MouseButton::Left;
 const NEW_RUN: KeyCode = KeyCode::Enter;
 /// Talks to an NPC; in a dialogue, walks away.
 const INTERACT: KeyCode = KeyCode::KeyE;
+const RELOAD: KeyCode = KeyCode::KeyR;
+/// Puts the weapon in slot 1, 2… in hand. Physical keys: the top row.
+const WEAPON_SLOTS: [KeyCode; 2] = [KeyCode::Digit1, KeyCode::Digit2];
+/// Trackpad scrolling switches one weapon per this many pixels.
+const SCROLL_PIXELS_PER_SWITCH: f32 = 40.0;
 /// Picks a dialogue's first, second… choice. Physical keys: the top row.
 const CHOICES: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -51,6 +57,8 @@ pub(super) fn plugin(app: &mut App) {
             request_pause,
             request_new_run.run_if(in_state(AppState::GameOver)),
             write_interact_intent.run_if(in_state(AppState::InGame)),
+            write_switch_intent.run_if(in_state(AppState::InGame)),
+            write_reload_intent.run_if(in_state(AppState::InGame)),
             answer_dialogue.run_if(in_state(AppState::Dialogue)),
         )
             .in_set(GameSystemSet::InputAndIntent),
@@ -139,5 +147,48 @@ fn answer_dialogue(keys: Res<ButtonInput<KeyCode>>, mut choices: MessageWriter<D
         choices.write(DialogueChoice::Pick(index));
     } else if keys.just_pressed(INTERACT) {
         choices.write(DialogueChoice::Leave);
+    }
+}
+
+/// 1/2 pick a slot; each wheel notch (or so many pixels of trackpad
+/// scrolling) steps through them. Gameplay clears it once read.
+fn write_switch_intent(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut wheel: MessageReader<MouseWheel>,
+    mut pixels: Local<f32>,
+    mut intents: Query<&mut SwitchIntent>,
+) {
+    let mut steps = 0.0;
+    for scroll in wheel.read() {
+        match scroll.unit {
+            MouseScrollUnit::Line => steps += scroll.y.signum(),
+            MouseScrollUnit::Pixel => {
+                *pixels += scroll.y;
+                let whole = (*pixels / SCROLL_PIXELS_PER_SWITCH).trunc();
+                *pixels -= whole * SCROLL_PIXELS_PER_SWITCH;
+                steps += whole;
+            }
+        }
+    }
+    let switch = if let Some(slot) = WEAPON_SLOTS.iter().position(|&key| keys.just_pressed(key)) {
+        WeaponSwitch::Slot(slot)
+    } else if steps > 0.0 {
+        WeaponSwitch::Previous
+    } else if steps < 0.0 {
+        WeaponSwitch::Next
+    } else {
+        return;
+    };
+    for mut intent in &mut intents {
+        intent.0 = Some(switch);
+    }
+}
+
+/// Only sets the intent: gameplay clears it once read.
+fn write_reload_intent(keys: Res<ButtonInput<KeyCode>>, mut intents: Query<&mut ReloadIntent>) {
+    if keys.just_pressed(RELOAD) {
+        for mut intent in &mut intents {
+            intent.0 = true;
+        }
     }
 }
