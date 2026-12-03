@@ -10,25 +10,15 @@ use common::*;
 use space_hulk_ascension::{
     combat::{DamageType, Hits},
     data::{BossData, Enemies, EnemyBehaviour, EnemyData},
-    headless::FRAME,
     kinematics::Position,
     quests::{ActiveQuests, AttachQuest},
     run::AppState,
     world::{
         exit::ExitElevator,
-        generator::{Direction, RoomKind},
+        generator::RoomKind,
         room::{RoomCleared, outward},
     },
 };
-use std::collections::{HashMap, VecDeque};
-
-fn frames(seconds: f32) -> usize {
-    (seconds / FRAME.as_secs_f32()).round() as usize
-}
-
-fn state(app: &App) -> AppState {
-    *app.world().resource::<State<AppState>>().get()
-}
 
 fn boss_data(app: &App) -> (EnemyData, BossData) {
     let id = tuning(app).floor_boss.enemy;
@@ -37,68 +27,6 @@ fn boss_data(app: &App) -> (EnemyData, BossData) {
         panic!("{id} is not a boss");
     };
     (data, boss)
-}
-
-/// The doors to walk through, in order, from the Start Room to the Boss Room.
-fn path_to_boss(app: &App) -> Vec<Direction> {
-    let floor = current_floor(app).floor().clone();
-    let start = floor.start();
-    let mut came_from = HashMap::new();
-    let mut queue = VecDeque::from([start]);
-    let boss = loop {
-        let at = queue.pop_front().expect("the Boss Room is reachable");
-        if floor.room(at).kind() == RoomKind::Boss {
-            break at;
-        }
-        for side in Direction::ALL {
-            if let Some(next) = floor.room(at).neighbour(side)
-                && next != start
-                && !came_from.contains_key(&next)
-            {
-                came_from.insert(next, (at, side));
-                queue.push_back(next);
-            }
-        }
-    };
-    let mut path = Vec::new();
-    let mut at = boss;
-    while let Some(&(previous, side)) = came_from.get(&at) {
-        path.push(side);
-        at = previous;
-    }
-    path.reverse();
-    path
-}
-
-/// Lets every spawn warning hatch.
-fn wait_for_spawns(app: &mut App) {
-    let warning = tuning(app).spawns.warning;
-    step(app, frames(warning) + 2);
-}
-
-/// Waits out the spawn warnings, then kills everything in the Room.
-fn win_fight(app: &mut App) {
-    wait_for_spawns(app);
-    for enemy in enemies(app) {
-        request_damage(app, enemy.entity, 1_000.0, DamageType::Physical);
-    }
-    step(app, 2);
-    assert!(!current_room(app).is_sealed(), "the Room did not clear");
-}
-
-/// Walks from the Start Room to the door of the Boss Room, winning every
-/// fight on the way, and steps in.
-fn enter_boss_room(app: &mut App) {
-    let path = path_to_boss(app);
-    let (last, before) = path.split_last().unwrap();
-    for &side in before {
-        walk_through_door(app, side);
-        if current_room(app).is_sealed() {
-            win_fight(app);
-        }
-    }
-    walk_through_door(app, *last);
-    assert_eq!(current_room(app).kind, RoomKind::Boss);
 }
 
 /// In the Boss Room with the Floor Boss active.
@@ -186,8 +114,8 @@ fn the_floor_boss_fires_a_ring_of_bullets_one_aimed_at_the_player() {
     let aim = (player_position(&mut app) - boss_now).normalize();
     let step_angle = std::f32::consts::TAU / ring.ring_bullets as f32;
     for bullet in &bullets {
-        assert!((bullet.velocity.length() - ring.bullet_speed).abs() < 1e-3);
-        assert_eq!(bullet.projectile.damage, ring.bullet_damage);
+        assert!((bullet.velocity.length() - ring.bullet.speed).abs() < 1e-3);
+        assert_eq!(bullet.projectile.damage, ring.bullet.damage);
     }
     let mut angles: Vec<f32> = bullets
         .iter()

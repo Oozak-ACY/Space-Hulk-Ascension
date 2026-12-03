@@ -17,10 +17,6 @@ use space_hulk_ascension::{
     },
 };
 
-fn state(app: &App) -> AppState {
-    *app.world().resource::<State<AppState>>().get()
-}
-
 fn psyche(app: &App) -> i32 {
     app.world().resource::<Psyche>().value()
 }

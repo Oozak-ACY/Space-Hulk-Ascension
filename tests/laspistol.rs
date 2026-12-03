@@ -12,10 +12,6 @@ use space_hulk_ascension::{
     pause::PauseRequest,
 };
 
-fn frames(seconds: f32) -> usize {
-    (seconds / FRAME.as_secs_f32()).round() as usize
-}
-
 fn laspistol(app: &App) -> WeaponData {
     weapon_data(app, "laspistol")
 }

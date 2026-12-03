@@ -11,10 +11,6 @@ use space_hulk_ascension::{
     run::{AppState, Depth},
 };
 
-fn state(app: &App) -> AppState {
-    *app.world().resource::<State<AppState>>().get()
-}
-
 fn kill_player(app: &mut App) {
     let player = player(app);
     request_damage(app, player, 1000.0, DamageType::Physical);

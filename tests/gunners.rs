@@ -11,10 +11,6 @@ use space_hulk_ascension::{
     headless::FRAME,
 };
 
-fn frames(seconds: f32) -> usize {
-    (seconds / FRAME.as_secs_f32()).round() as usize
-}
-
 fn gunner_data() -> GunnerData {
     let EnemyBehaviour::Gunner(gunner) = Enemies::bundled().unwrap().get(GUNNER).unwrap().behaviour
     else {
@@ -144,8 +140,8 @@ fn a_gunner_telegraphs_then_fires_along_the_aim_locked_at_the_warning() {
         "fired toward {}, not the locked {locked}",
         bullet.velocity.normalize()
     );
-    assert!((bullet.velocity.length() - data.bullet_speed).abs() < 1e-3);
-    assert_eq!(bullet.projectile.damage, data.bullet_damage);
+    assert!((bullet.velocity.length() - data.bullet.speed).abs() < 1e-3);
+    assert_eq!(bullet.projectile.damage, data.bullet.damage);
     assert!(gunner(&app, entity).aim_warning().is_none());
 
     // The next warning comes one interval after the first.
@@ -184,11 +180,11 @@ fn an_enemy_bullet_hurts_the_player_and_disappears() {
     }
     assert_eq!(
         player_health(&mut app).current(),
-        max_hp - data.bullet_damage
+        max_hp - data.bullet.damage
     );
     let damage = taken.read(&app);
     assert_eq!(damage.len(), 1);
-    assert_eq!(damage[0].amount, data.bullet_damage);
+    assert_eq!(damage[0].amount, data.bullet.damage);
 }
 
 #[test]

@@ -9,10 +9,6 @@ use space_hulk_ascension::{
     headless::FRAME,
 };
 
-fn frames(seconds: f32) -> usize {
-    (seconds / FRAME.as_secs_f32()).round() as usize
-}
-
 #[test]
 fn a_rusher_charges_the_player_at_its_speed() {
     let mut app = app_in_run(1);

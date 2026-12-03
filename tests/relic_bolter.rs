@@ -22,10 +22,6 @@ use space_hulk_ascension::{
 
 const RELIC_BOLTER: &str = "relic_bolter";
 
-fn frames(seconds: f32) -> usize {
-    (seconds / FRAME.as_secs_f32()).round() as usize
-}
-
 fn bolter(app: &App) -> WeaponData {
     weapon_data(app, RELIC_BOLTER)
 }

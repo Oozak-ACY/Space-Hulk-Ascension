@@ -10,17 +10,12 @@ use space_hulk_ascension::{
     allegiance::{LockAllegiance, Side},
     combat::{DamageType, Hits, ShotRequest},
     data::{Enemies, Tuning},
-    headless::FRAME,
     world::{
         generator::{Direction, RoomKind, generate_floor},
         room::{RoomCleared, RoomEntered, outward},
     },
 };
 use std::collections::HashSet;
-
-fn frames(seconds: f32) -> usize {
-    (seconds / FRAME.as_secs_f32()).round() as usize
-}
 
 /// A Run whose Start Room has a door to a Combat Room, and that door.
 fn run_next_to_combat() -> (App, Direction) {

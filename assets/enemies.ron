@@ -31,10 +31,12 @@
             strafe_switch_max: 2.5,
             interval: 1.2,          // s from one aim warning to the next
             aim_warning: 0.35,      // s the warning shows; the aim is locked at its start
-            bullet_speed: 160.0,    // px/s
-            bullet_damage: 6.0,
-            bullet_damage_type: Physical,
-            bullet_radius: 2.0,     // px
+            bullet: (
+                speed: 160.0,       // px/s
+                damage: 6.0,
+                damage_type: Physical,
+                radius: 2.0,        // px
+            ),
         )),
     ),
     "chaos_champion": (
@@ -55,10 +57,12 @@
             ring_interval: 2.5,     // s from one ring to the next
             ring_warning: 0.6,      // s it glows before each ring
             ring_bullets: 12,       // evenly spaced, the first aimed at the player
-            bullet_speed: 110.0,    // px/s
-            bullet_damage: 8.0,
-            bullet_damage_type: Physical,
-            bullet_radius: 3.0,     // px
+            bullet: (
+                speed: 110.0,       // px/s
+                damage: 8.0,
+                damage_type: Physical,
+                radius: 3.0,        // px
+            ),
         )),
     ),
 }

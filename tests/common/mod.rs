@@ -13,14 +13,14 @@ use space_hulk_ascension::{
     headless,
     kinematics::{Position, Velocity},
     player::{AimIntent, DodgeIntent, DodgeRoll, MoveIntent, Player},
-    run::StartRun,
+    run::{AppState, StartRun},
     world::{
         director::SpawnWarning,
         generator::{Direction, RoomKind, generate_floor},
         room::{CurrentFloor, Door, Room, outward},
     },
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// A headless app with a Run started from `seed`, the player in the
 /// quiet Start Room.
@@ -331,4 +331,75 @@ pub fn seeds_next_to(kind: RoomKind) -> impl Iterator<Item = (u64, Direction)> {
 pub fn kill(app: &mut App, enemy: Entity) {
     request_damage(app, enemy, 1_000.0, DamageType::Physical);
     step(app, 1);
+}
+
+/// Frames the stepped clock takes to cover `seconds`, to the nearest frame.
+pub fn frames(seconds: f32) -> usize {
+    (seconds / headless::FRAME.as_secs_f32()).round() as usize
+}
+
+pub fn state(app: &App) -> AppState {
+    *app.world().resource::<State<AppState>>().get()
+}
+
+/// The doors to walk through, in order, from the Start Room to the Boss Room.
+pub fn path_to_boss(app: &App) -> Vec<Direction> {
+    let floor = current_floor(app).floor().clone();
+    let start = floor.start();
+    let mut came_from = HashMap::new();
+    let mut queue = VecDeque::from([start]);
+    let boss = loop {
+        let at = queue.pop_front().expect("the Boss Room is reachable");
+        if floor.room(at).kind() == RoomKind::Boss {
+            break at;
+        }
+        for side in Direction::ALL {
+            if let Some(next) = floor.room(at).neighbour(side)
+                && next != start
+                && !came_from.contains_key(&next)
+            {
+                came_from.insert(next, (at, side));
+                queue.push_back(next);
+            }
+        }
+    };
+    let mut path = Vec::new();
+    let mut at = boss;
+    while let Some(&(previous, side)) = came_from.get(&at) {
+        path.push(side);
+        at = previous;
+    }
+    path.reverse();
+    path
+}
+
+/// Lets every spawn warning hatch.
+pub fn wait_for_spawns(app: &mut App) {
+    let warning = tuning(app).spawns.warning;
+    step(app, frames(warning) + 2);
+}
+
+/// Waits out the spawn warnings, then kills everything in the Room.
+pub fn win_fight(app: &mut App) {
+    wait_for_spawns(app);
+    for enemy in enemies(app) {
+        request_damage(app, enemy.entity, 1_000.0, DamageType::Physical);
+    }
+    step(app, 2);
+    assert!(!current_room(app).is_sealed(), "the Room did not clear");
+}
+
+/// Walks from the Start Room to the door of the Boss Room, winning every
+/// fight on the way, and steps in.
+pub fn enter_boss_room(app: &mut App) {
+    let path = path_to_boss(app);
+    let (last, before) = path.split_last().unwrap();
+    for &side in before {
+        walk_through_door(app, side);
+        if current_room(app).is_sealed() {
+            win_fight(app);
+        }
+    }
+    walk_through_door(app, *last);
+    assert_eq!(current_room(app).kind, RoomKind::Boss);
 }

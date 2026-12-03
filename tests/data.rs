@@ -81,8 +81,8 @@ fn bundled_enemies_parse_and_hold_spec_values() {
     assert!(shooting.strafe_switch_max >= shooting.strafe_switch_min);
     assert_eq!(shooting.interval, 1.2);
     assert_eq!(shooting.aim_warning, 0.35);
-    assert_eq!(shooting.bullet_speed, 160.0);
-    assert_eq!(shooting.bullet_damage, 6.0);
+    assert_eq!(shooting.bullet.speed, 160.0);
+    assert_eq!(shooting.bullet.damage, 6.0);
 }
 
 #[test]

@@ -1,12 +1,12 @@
 //! Enemies: spawning them, moving them, and how each kind fights.
 
 pub mod boss;
+pub mod contact;
 pub mod gunner;
-pub mod rusher;
 
 use crate::{
-    combat::{Health, HitFlash},
-    data::{Enemies, EnemyBehaviour, Tuning},
+    combat::{Health, HitFlash, Hits, ShotRequest},
+    data::{BulletData, Enemies, EnemyBehaviour, Tuning},
     kinematics::{Position, Velocity},
     run::RunScoped,
     schedule::GameSystemSet,
@@ -69,11 +69,11 @@ pub(crate) fn plugin(app: &mut App) {
             (
                 spawn_enemies.in_set(GameSystemSet::InputAndIntent),
                 (
-                    rusher::steer,
+                    contact::chase,
                     gunner::steer,
                     move_enemies,
                     separate_enemies,
-                    rusher::touch,
+                    contact::touch,
                     gunner::shoot,
                     boss::fire_rings,
                 )
@@ -121,12 +121,33 @@ pub(crate) fn spawn(
         RunScoped,
     ));
     match data.behaviour {
-        EnemyBehaviour::Rusher(_) => enemy.insert(rusher::ContactCooldown::default()),
+        EnemyBehaviour::Rusher(_) => enemy.insert(contact::ContactCooldown::default()),
         EnemyBehaviour::Gunner(gunner) => enemy.insert(gunner::Gunner::new(&gunner, rng)),
         EnemyBehaviour::Boss(boss) => {
-            enemy.insert((rusher::ContactCooldown::default(), boss::Boss::new(&boss)))
+            enemy.insert((contact::ContactCooldown::default(), boss::Boss::new(&boss)))
         }
     };
+}
+
+/// A bullet at the player, fired from `origin` along `direction` (unit length).
+pub(crate) fn enemy_bullet(
+    bullet: &BulletData,
+    shooter: Entity,
+    origin: Vec2,
+    direction: Vec2,
+) -> ShotRequest {
+    ShotRequest {
+        shooter,
+        weapon: None,
+        hits: Hits::Player,
+        origin,
+        direction,
+        speed: bullet.speed,
+        spread: 0.0,
+        damage: bullet.damage,
+        damage_type: bullet.damage_type,
+        radius: bullet.radius,
+    }
 }
 
 /// Each enemy's own velocity plus its knockback, kept inside the Room.

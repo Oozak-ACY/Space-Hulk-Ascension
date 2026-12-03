@@ -1,10 +1,10 @@
-//! The Floor Boss: chases slowly like a rusher (it carries a
-//! [`super::rusher::ContactCooldown`]) and, every interval, glows for a
+//! The Floor Boss: chases slowly and hurts on touch (it carries a
+//! [`super::contact::ContactCooldown`]) and, every interval, glows for a
 //! moment then fires a ring of bullets, the first aimed at the player.
 
-use super::Enemy;
+use super::{Enemy, enemy_bullet};
 use crate::{
-    combat::{Hits, ShotRequest},
+    combat::ShotRequest,
     data::{BossData, Enemies, EnemyBehaviour},
     kinematics::Position,
     player::Player,
@@ -61,18 +61,12 @@ pub(crate) fn fire_rings(
             .unwrap_or(Vec2::NEG_Y);
         let spacing = std::f32::consts::TAU / ring.ring_bullets as f32;
         for index in 0..ring.ring_bullets {
-            shots.write(ShotRequest {
+            shots.write(enemy_bullet(
+                &ring.bullet,
                 shooter,
-                weapon: None,
-                hits: Hits::Player,
-                origin: position.0,
-                direction: Vec2::from_angle(spacing * index as f32).rotate(aim),
-                speed: ring.bullet_speed,
-                spread: 0.0,
-                damage: ring.bullet_damage,
-                damage_type: ring.bullet_damage_type,
-                radius: ring.bullet_radius,
-            });
+                position.0,
+                Vec2::from_angle(spacing * index as f32).rotate(aim),
+            ));
         }
     }
 }

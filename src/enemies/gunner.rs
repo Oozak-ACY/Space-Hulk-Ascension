@@ -1,9 +1,9 @@
 //! The gunner: holds its range from the player, strafes, and fires bullets
 //! after an aim warning, along the direction locked when the warning began.
 
-use super::{AiRng, Enemy};
+use super::{AiRng, Enemy, enemy_bullet};
 use crate::{
-    combat::{Hits, ShotRequest},
+    combat::ShotRequest,
     data::{Enemies, EnemyBehaviour, EnemyData, GunnerData},
     kinematics::{Position, Velocity},
     player::Player,
@@ -114,18 +114,12 @@ pub(crate) fn shoot(
             warning.left -= dt;
             gunner.warning = (warning.left > 0.0).then_some(warning);
             if gunner.warning.is_none() {
-                shots.write(ShotRequest {
+                shots.write(enemy_bullet(
+                    &data.bullet,
                     shooter,
-                    weapon: None,
-                    hits: Hits::Player,
-                    origin: position.0,
-                    direction: warning.direction,
-                    speed: data.bullet_speed,
-                    spread: 0.0,
-                    damage: data.bullet_damage,
-                    damage_type: data.bullet_damage_type,
-                    radius: data.bullet_radius,
-                });
+                    position.0,
+                    warning.direction,
+                ));
             }
         }
         if gunner.until_warning <= 0.0 && gunner.warning.is_none() {

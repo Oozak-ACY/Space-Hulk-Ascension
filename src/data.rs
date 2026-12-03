@@ -400,13 +400,7 @@ pub struct BossData {
     pub ring_warning: f32,
     /// Bullets per ring, evenly spaced, the first aimed at the player.
     pub ring_bullets: u32,
-    /// px/s.
-    pub bullet_speed: f32,
-    /// Damage of each bullet, before Resistances.
-    pub bullet_damage: f32,
-    pub bullet_damage_type: DamageType,
-    /// Collision circle, px.
-    pub bullet_radius: f32,
+    pub bullet: BulletData,
 }
 
 /// How a gunner keeps its distance and shoots.
@@ -426,13 +420,19 @@ pub struct GunnerData {
     /// Seconds the aim warning shows before the shot; the shot's direction
     /// is locked when the warning starts.
     pub aim_warning: f32,
+    pub bullet: BulletData,
+}
+
+/// The bullets an enemy fires.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct BulletData {
     /// px/s.
-    pub bullet_speed: f32,
+    pub speed: f32,
     /// Damage of each bullet, before Resistances.
-    pub bullet_damage: f32,
-    pub bullet_damage_type: DamageType,
+    pub damage: f32,
+    pub damage_type: DamageType,
     /// Collision circle, px.
-    pub bullet_radius: f32,
+    pub radius: f32,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
